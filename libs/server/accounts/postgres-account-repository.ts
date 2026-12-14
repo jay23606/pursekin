@@ -325,9 +325,14 @@ export class PostgresAccountRepository implements AccountRepository {
       if (current.version !== input.expectedVersion) {
         throw new AccountVersionConflictError(current.version)
       }
-      const balance = amountOf(current.balance)
+      // Exact even past the safe-integer range, so an account whose entries sum past it can be
+      // repaired by setting its value.
       const startingBalance = revaluedStartingBalance(
-        { ...current, startingBalance: amountOf(current.startingBalance), balance },
+        {
+          ...current,
+          startingBalance: amountOf(current.startingBalance),
+          balance: BigInt(current.balance),
+        },
         input.value,
       )
       await transaction`
@@ -345,7 +350,7 @@ export class PostgresAccountRepository implements AccountRepository {
         decimals: amountDecimals(current.currency),
         // As text: the admin API passes on every number of an event, and an operator never sees
         // an amount.
-        from: String(balance),
+        from: current.balance,
         to: String(input.value),
         on: current.today,
       })
@@ -545,6 +550,15 @@ export function amountOf(text: string): number {
   return amount
 }
 
+/**
+ * A derived balance read as decimal text, as a number; `null` when the entries sum past the
+ * safe-integer range, never a rounded number and never a throw that would fail the whole list.
+ */
+export function balanceOf(text: string): number | null {
+  const balance = Number(text)
+  return Number.isSafeInteger(balance) ? balance : null
+}
+
 function toAccount(row: AccountRow): Account {
   return {
     id: row.id,
@@ -568,7 +582,7 @@ function toAccount(row: AccountRow): Account {
 }
 
 function toListedAccount(row: ListedAccountRow): ListedAccount {
-  return { ...toAccount(row), balance: amountOf(row.balance) }
+  return { ...toAccount(row), balance: balanceOf(row.balance) }
 }
 
 /** The kinds whose balance is set as a value: an asset and a liability. */

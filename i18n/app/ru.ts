@@ -2798,6 +2798,7 @@ export default {
   "AccountsTotal.split": "Активы {assets} · Долги {debts}",
   "Accounts.valueAsOf": "Стоимость на {date}",
   "Accounts.balanceAsOf": "Остаток на {date}",
+  "Accounts.balanceTooLarge": "Слишком большая сумма",
   "Accounts.updateValue": "Обновить стоимость…",
   "Accounts.updateBalance": "Обновить остаток…",
   "AccountEditor.valueSummary": "Стоимость {amount} · на {date}",
