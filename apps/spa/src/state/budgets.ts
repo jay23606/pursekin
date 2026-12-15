@@ -4,10 +4,12 @@ import {
   type BudgetBound,
   type BudgetLimit,
   BudgetLimitSource,
+  type BudgetMethod,
   type BudgetMonth,
 } from "@domain/budgets"
 import { readPlanRefusal } from "@domain/billing"
 import type { BudgetFormView as BudgetForm } from "@ui/budgets-screen.tsx"
+import type { AssignFormView as AssignForm } from "@ui/budget-envelopes.tsx"
 import type { Message } from "@ui/message.ts"
 import { callCommand, callQuery, type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
@@ -30,6 +32,27 @@ export interface BudgetsDependencies {
   set(input: BudgetSetInput): Promise<{ budget: { version: number } }>
 }
 
+/**
+ * What a category assigned itself in an envelope month, without its subcategories': a parent's
+ * envelope sums its own and its children's, archived ones included. `null` when a figure is past
+ * the safe range.
+ */
+export function ownAssigned(shown: BudgetMonth, categoryId: string): number | null {
+  const total = shown.rows.find((row) => row.categoryId === categoryId)?.envelope?.assigned
+  if (total === undefined || total === null) return total ?? 0
+  const children = [
+    ...shown.rows.filter((row) => row.parentId === categoryId).map((row) => row.envelope),
+    ...(shown.archivedEnvelopes ?? []).filter((item) => item.parentId === categoryId)
+      .map((item) => item.envelope),
+  ]
+  let own = total
+  for (const child of children) {
+    if (child?.assigned === null) return null
+    own -= child?.assigned ?? 0
+  }
+  return own
+}
+
 /** What the store says went wrong, as keys of the `app` catalog. */
 export const BUDGET_MESSAGES = {
   load: `Budgets.loadError`,
@@ -38,6 +61,9 @@ export const BUDGET_MESSAGES = {
   gone: `BudgetDialog.gone`,
   save: `BudgetDialog.saveFailed`,
   remove: `BudgetDialog.removeFailed`,
+  assignCategory: `AssignDialog.categoryRequired`,
+  assignGone: `AssignDialog.gone`,
+  assign: `AssignDialog.failed`,
 } as const
 
 /** The refusal's code (`VERSION_CONFLICT`, `CATEGORY_ARCHIVED`...) and current version, if any. */
@@ -89,6 +115,12 @@ export function createBudgetsStore(
   const loading = signal(false)
   const error = signal<Message | null>(null)
   const form = signal<BudgetForm | null>(null)
+  const assignForm = signal<AssignForm | null>(null)
+  /**
+   * The method the open month switched to while a dialog was open, which closed it unsaved: the
+   * page says so once and clears it. `null` otherwise.
+   */
+  const interrupted = signal<BudgetMethod | null>(null)
   const saving = signal(false)
   /** The version of each month's row this page wrote, by `group:category:month`. */
   const versions = new Map<string, number>()
@@ -101,6 +133,20 @@ export function createBudgetsStore(
   function ownLimit(categoryId: string): BudgetLimit | null {
     const row = budgets.value?.rows.find((candidate) => candidate.categoryId === categoryId)
     return row?.source === BudgetLimitSource.OWN ? row.limit : null
+  }
+
+  /**
+   * Shows a newly read month. When a partner switched its method, an open dialog belongs to the
+   * method before: it closes unsaved and {@link interrupted} names the new one.
+   */
+  function show(next: BudgetMonth): void {
+    const before = budgets.value?.method
+    budgets.value = next
+    if (before === undefined || before === next.method) return
+    if (form.value === null && assignForm.value === null) return
+    form.value = null
+    assignForm.value = null
+    interrupted.value = next.method
   }
 
   /**
@@ -127,7 +173,7 @@ export function createBudgetsStore(
         },
       )
       if (!current()) return false
-      budgets.value = answer.value
+      show(answer.value)
       savedAt.value = answer.fresh ? null : answer.savedAt
       error.value = null
       return answer.fresh
@@ -156,6 +202,7 @@ export function createBudgetsStore(
       savedAt.value = null
       error.value = null
       form.value = null
+      assignForm.value = null
     }
     await refresh()
   }
@@ -186,6 +233,116 @@ export function createBudgetsStore(
 
   function closeForm(): void {
     form.value = null
+  }
+
+  /** What the category assigned itself in the month shown; 0 when nothing, `null` past range. */
+  function assignedOwn(categoryId: string): number | null {
+    const shown = budgets.value
+    return shown ? ownAssigned(shown, categoryId) : 0
+  }
+
+  /** A fresh assign form on `categoryId`, its field holding what the category assigned itself. */
+  function assignOn(categoryId: string | null): AssignForm {
+    const own = categoryId === null ? 0 : assignedOwn(categoryId)
+    return {
+      categoryId,
+      amount: own || null,
+      base: own,
+      conflict: false,
+      categoryError: null,
+      error: null,
+      plan: null,
+    }
+  }
+
+  /** Opens the assign dialog on a category, or with no category chosen yet. */
+  function startAssign(categoryId: string | null): void {
+    if (budgets.value) assignForm.value = assignOn(categoryId)
+  }
+
+  /** Picks the assign dialog's category; the field then holds what it assigned itself. */
+  function chooseAssignCategory(categoryId: string | null): void {
+    if (assignForm.value) assignForm.value = assignOn(categoryId)
+  }
+
+  function changeAssign(amount: number | null): void {
+    if (assignForm.value) assignForm.value = { ...assignForm.value, amount, error: null }
+  }
+
+  function closeAssign(): void {
+    assignForm.value = null
+  }
+
+  /**
+   * Sends the assign dialog's amount for the month shown: 0 or an empty field clears it. A
+   * conflict is handled as {@link write} does. Resolves `true` once the server took it.
+   */
+  async function assign(): Promise<boolean> {
+    const forGroup = groupId.value
+    const forMonth = month.value
+    const current = assignForm.value
+    const shown = budgets.value
+    if (!forGroup || !forMonth || !current || !shown || saving.value) return false
+    const categoryId = current.categoryId
+    if (categoryId === null) {
+      assignForm.value = { ...current, categoryError: BUDGET_MESSAGES.assignCategory }
+      return false
+    }
+    const amount = current.amount || null
+    const key = versionKey(forGroup, categoryId, forMonth)
+    const send = (expectedVersion: number | null) =>
+      dependencies.set({
+        groupId: forGroup,
+        categoryId,
+        month: forMonth,
+        amount,
+        ...(amount !== null && { currency: shown.baseCurrency }),
+        expectedVersion,
+      })
+    saving.value = true
+    assignForm.value = { ...current, categoryError: null, error: null, plan: null }
+    try {
+      let answer
+      try {
+        answer = await send(versions.get(key) ?? null)
+      } catch (cause) {
+        const { code, currentVersion } = refusal(cause)
+        if (code !== "VERSION_CONFLICT") throw cause
+        if (!await reread()) {
+          assignForm.value = { ...current, error: BUDGET_MESSAGES.assign }
+          return false
+        }
+        if (currentVersion !== null) versions.set(key, currentVersion)
+        else versions.delete(key)
+        const latest = assignedOwn(categoryId)
+        if (latest !== current.base) {
+          assignForm.value = { ...assignOn(categoryId), conflict: true }
+          return false
+        }
+        answer = await send(currentVersion)
+      }
+      versions.set(key, answer.budget.version)
+      assignForm.value = null
+      await refresh()
+      return true
+    } catch (cause) {
+      const { code } = refusal(cause)
+      const plan = cause instanceof RealtimeRequestError ? readPlanRefusal(cause.details) : null
+      const gone = code === "CATEGORY_NOT_FOUND" || code === "CATEGORY_ARCHIVED"
+      if (gone) await refresh()
+      assignForm.value = {
+        ...current,
+        plan,
+        error: plan
+          ? null
+          : gone
+          ? BUDGET_MESSAGES.assignGone
+          : describeError(cause, BUDGET_MESSAGES.assign),
+      }
+      return false
+    } finally {
+      saving.value = false
+    }
   }
 
   /**
@@ -280,6 +437,8 @@ export function createBudgetsStore(
     loading.value = false
     error.value = null
     form.value = null
+    assignForm.value = null
+    interrupted.value = null
     saving.value = false
   }
 
@@ -291,6 +450,8 @@ export function createBudgetsStore(
     loading,
     error,
     form,
+    assignForm,
+    interrupted,
     saving,
     open,
     refresh,
@@ -299,9 +460,17 @@ export function createBudgetsStore(
     closeForm,
     save: () => write(false),
     remove: () => write(true),
+    startAssign,
+    chooseAssignCategory,
+    changeAssign,
+    closeAssign,
+    assign,
     reset,
   }
 }
+
+/** The budgets page's store. */
+export type BudgetsStore = ReturnType<typeof createBudgetsStore>
 
 /** The budgets as the server serves them, over the socket or `POST /api/call`. */
 export const onlineBudgets: BudgetsDependencies = {
