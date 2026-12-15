@@ -142,6 +142,7 @@ export class MemoryTransactionRepository implements TransactionRepository {
       references.account.currency,
       null,
       this.references.rates,
+      input.convert ?? true,
     )
     if (input.allowance !== null) {
       assertRoomFor(
@@ -185,6 +186,7 @@ export class MemoryTransactionRepository implements TransactionRepository {
       references.account.currency,
       current,
       this.references.rates,
+      input.convert ?? true,
     )
     return this.#write({
       ...current,

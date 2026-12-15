@@ -101,6 +101,8 @@ export function createTransactionCreateHandler(
         groupId: data.groupId,
         id: data.id,
         requestId: data.requestId,
+        // A token is served no rate: its entry in another currency states the amount.
+        convert: data.actor.token === undefined,
         ...await entryFields(dependencies, data.groupId, data),
       },
       data.actor.userId,
@@ -121,6 +123,7 @@ export function createTransactionUpdateHandler(
         id: data.id,
         expectedVersion: data.version,
         requestId: data.requestId,
+        convert: data.actor.token === undefined,
         accountId: data.accountId,
         categoryId: data.categoryId,
         kind: data.kind,
