@@ -58,11 +58,12 @@ interface Calls {
   closed: number
   chosen: (BillReminderDays | null)[]
   saved: number
+  emailed: boolean[]
 }
 
 /** Draws the section with `props` over a closed dialog, and records its callbacks. */
 async function draw(props: Partial<BillReminderSectionProps> = {}): Promise<Calls> {
-  const calls: Calls = { opened: 0, closed: 0, chosen: [], saved: 0 }
+  const calls: Calls = { opened: 0, closed: 0, chosen: [], saved: 0, emailed: [] }
   if (!root) {
     root = document.createElement("div")
     document.body.append(root)
@@ -71,7 +72,7 @@ async function draw(props: Partial<BillReminderSectionProps> = {}): Promise<Call
     render(
       <I18nContext.Provider value={ENGLISH}>
         <BillReminderSection
-          view={{ daysBefore: null }}
+          view={{ daysBefore: null, email: false }}
           offline={false}
           dialogOpen={false}
           choice={null}
@@ -81,6 +82,8 @@ async function draw(props: Partial<BillReminderSectionProps> = {}): Promise<Call
           onSave={() => void calls.saved++}
           saving={false}
           error={null}
+          onEmail={(on) => void calls.emailed.push(on)}
+          emailError={null}
           {...props}
         />
       </I18nContext.Provider>,
@@ -109,7 +112,7 @@ describe("BillReminderSection", () => {
   ] as const
   for (const [days, label] of labels) {
     it(`shows the choice ${days ?? "off"} as "${label}"`, async () => {
-      await draw({ view: { daysBefore: days } })
+      await draw({ view: { daysBefore: days, email: false } })
       expect(text("[data-e2e=bill-reminder-value]")).toBe(label)
     })
   }
@@ -156,6 +159,62 @@ describe("BillReminderSection", () => {
     await draw({ loadError: "Down", dialogOpen: true, error: "Nope" })
     expect(text("[data-e2e=bill-reminder-load-error]")).toContain("Down")
     expect(text("[data-e2e=bill-reminder-error]")).toContain("Nope")
+  })
+
+  describe("the e-mail switch", () => {
+    const toggle = () => find<HTMLButtonElement>("[data-e2e=bill-reminder-email-row] [role=switch]")
+    const row = "[data-e2e=bill-reminder-email-row]"
+    const on = { daysBefore: 3, email: true } as const
+    const off = { daysBefore: 3, email: false } as const
+
+    it("is disabled and unchecked before the first read", async () => {
+      await draw({ view: null })
+      expect(toggle().disabled).toBe(true)
+      expect(toggle().getAttribute("aria-checked")).toBe("false")
+    })
+
+    it("is disabled and unchecked while reminders are off, and says to turn them on first", async () => {
+      const calls = await draw({ view: { daysBefore: null, email: false } })
+      expect(toggle().disabled).toBe(true)
+      expect(toggle().getAttribute("aria-checked")).toBe("false")
+      expect(text(row)).toContain("Turn reminders on first.")
+      await act(() => toggle().click())
+      expect(calls.emailed).toEqual([])
+    })
+
+    it("is enabled and off with reminders on, and asks for on when toggled", async () => {
+      const calls = await draw({ view: off })
+      expect(toggle().disabled).toBe(false)
+      expect(toggle().getAttribute("aria-checked")).toBe("false")
+      expect(text(row)).toContain("E-mail me too")
+      expect(text(row)).toContain("first confirmed e-mail address")
+      await act(() => toggle().click())
+      expect(calls.emailed).toEqual([true])
+    })
+
+    it("is on when e-mail is on, and asks for off when toggled", async () => {
+      const calls = await draw({ view: on })
+      expect(toggle().getAttribute("aria-checked")).toBe("true")
+      await act(() => toggle().click())
+      expect(calls.emailed).toEqual([false])
+    })
+
+    it("is disabled offline", async () => {
+      await draw({ view: on, offline: true })
+      expect(toggle().disabled).toBe(true)
+    })
+
+    it("is named by its row and described by the hint", async () => {
+      await draw({ view: off })
+      expect(toggle().getAttribute("aria-label")).toBe("E-mail me too")
+      const hint = find(`#${toggle().getAttribute("aria-describedby")}`)
+      expect(hint.textContent).toContain("first confirmed e-mail address")
+    })
+
+    it("shows a failed save under the list", async () => {
+      await draw({ view: off, emailError: "Nope" })
+      expect(text("[data-e2e=bill-reminder-email-error]")).toContain("Nope")
+    })
   })
 
   // Escape is the dialog's own (`Modal`, tested in preact-components); e2e presses the real key.

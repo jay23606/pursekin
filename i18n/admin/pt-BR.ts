@@ -2704,6 +2704,7 @@ export default {
     "other": "{count} dias antes",
   },
   "AdminRecurring.reminderChanged": "Alterado em {date}",
+  "AdminRecurring.reminderEmail": "Também por e-mail",
   "AdminNav.goals": "Metas de economia",
   "AdminGoals.title": "Metas de economia",
   "AdminGoals.subtitle":
