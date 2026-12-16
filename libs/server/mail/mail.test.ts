@@ -29,6 +29,7 @@ import {
   SMTP_KEYS,
   weeklyDigestMail,
 } from "./mail.ts"
+import { billReminderMail } from "./bill-reminder-mail.ts"
 
 /** An English reader in UTC with a 24-hour clock: the dates these tests pin. */
 const EN: MailReader = { language: "en", locale: "en-US", timeZone: "UTC", hourCycle: "h23" }
@@ -636,6 +637,17 @@ function everyMail(reader: MailReader) {
       expiresAt: AT,
       reader,
     }),
+    billReminderMail(brand, {
+      to: "a@example.com",
+      title: "Rent",
+      groupName: "Team",
+      amount: 120000,
+      currency: "EUR",
+      days: 3,
+      unsubscribeLink: link,
+      reader,
+    }),
+    // Last: a test below picks the billing notice with `.slice(-1)`.
     billingNoticeMail(brand, {
       to: "a@example.com",
       kind: BillingNoticeKind.TrialEnding,
@@ -739,7 +751,7 @@ describe("mail in the reader's language (#277)", () => {
   it("names a role and a plan as the app's screens do, in the reader's language", () => {
     const mails = everyMail({ ...EN, language: "de" })
     expect(mails[5].text).toContain("als Bearbeiter beizutreten")
-    expect(mails[11].text).toContain("für Pro endet")
+    expect(mails[12].text).toContain("für Pro endet")
   })
 })
 
