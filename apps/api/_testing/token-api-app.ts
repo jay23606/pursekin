@@ -196,6 +196,7 @@ function buildApp(
         decode: () => Promise.resolve({ updatedAt: new Date(0), id: noteId }),
       },
       transactionListCursor: { encode: () => Promise.reject(), decode: () => Promise.reject() },
+      transferListCursor: { encode: () => Promise.reject(), decode: () => Promise.reject() },
     }),
     ...extra,
   ]
