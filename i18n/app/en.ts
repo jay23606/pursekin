@@ -1723,6 +1723,19 @@ export default {
   "ProfileExport.tooSoonToday": "You can request one file a day. Try again after {time} today.",
   "ProfileExport.tooSoonTomorrow":
     "You can request one file a day. Try again after {time} tomorrow.",
+  "ReminderUnsubscribe.title": "Stop reminder e-mails",
+  "ReminderUnsubscribe.question": "This stops bill reminder e-mails for all your households.",
+  "ReminderUnsubscribe.submit": "Stop reminder e-mails",
+  "ReminderUnsubscribe.unsubscribing": "Stopping…",
+  "ReminderUnsubscribe.unavailable":
+    "We couldn't stop the reminder e-mails. Check your connection and try again.",
+  "ReminderUnsubscribe.doneTitle": "Reminder e-mails are off",
+  "ReminderUnsubscribe.doneText":
+    "You won't get bill reminders by e-mail any more. Reminders in the app and push notifications stay on.",
+  "ReminderUnsubscribe.settings": "Your households",
+  "ReminderUnsubscribe.invalidTitle": "This link doesn't work",
+  "ReminderUnsubscribe.invalidText":
+    "The link is incomplete or no longer works. Open the link in the latest reminder e-mail.",
   "DigestUnsubscribe.title": "Stop the weekly digest",
   "DigestUnsubscribe.question": "This stops the weekly digest e-mail.",
   "DigestUnsubscribe.submit": "Stop the digest",
@@ -1743,6 +1756,15 @@ export default {
   "ProfileNotifications.remove": "Remove<hidden> {device}, added {date}</hidden>",
   "ProfileNotifications.working": "Working…",
   "ProfileNotifications.add": "Add this device",
+  "ProfileWeeklyDigest.title": "Weekly digest",
+  "ProfileWeeklyDigest.on": "Weekly digest e-mail",
+  "ProfileWeeklyDigest.onHint": "What others changed in your groups, once a week.",
+  "ProfileWeeklyDigest.weekday": "Day",
+  "ProfileWeeklyDigest.hour": "Time",
+  "ProfileWeeklyDigest.save": "Save",
+  "ProfileWeeklyDigest.next": "Next digest: {date}",
+  "ProfileWeeklyDigest.loadFailed": "Can't read your digest setting right now. Try again later.",
+  "ProfileWeeklyDigest.saveFailed": "Can't save your digest setting right now. Try again later.",
   "ProfilePicture.network": "Could not upload your picture. Check your connection and try again.",
   "ProfilePicture.offline": "You're offline. Upload your picture when you're back online.",
   "ProfilePicture.removeFailed":

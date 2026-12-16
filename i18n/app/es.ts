@@ -1821,6 +1821,20 @@ export default {
     "Puedes solicitar un archivo al día. Vuelve a intentarlo hoy después de las {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Puedes solicitar un archivo al día. Vuelve a intentarlo mañana después de las {time}.",
+  "ReminderUnsubscribe.title": "Dejar de recibir recordatorios por correo",
+  "ReminderUnsubscribe.question":
+    "Así dejarás de recibir por correo los recordatorios de pagos de todos tus hogares.",
+  "ReminderUnsubscribe.submit": "Dejar de recibir recordatorios",
+  "ReminderUnsubscribe.unsubscribing": "Un momento…",
+  "ReminderUnsubscribe.unavailable":
+    "No pudimos desactivar los recordatorios por correo. Revisa tu conexión e inténtalo de nuevo.",
+  "ReminderUnsubscribe.doneTitle": "Los recordatorios por correo están desactivados",
+  "ReminderUnsubscribe.doneText":
+    "Ya no recibirás recordatorios de pagos por correo. Los recordatorios en la app y las notificaciones push siguen activos.",
+  "ReminderUnsubscribe.settings": "Tus hogares",
+  "ReminderUnsubscribe.invalidTitle": "Este enlace no funciona",
+  "ReminderUnsubscribe.invalidText":
+    "El enlace está incompleto o ya no funciona. Abre el enlace del último recordatorio que recibiste por correo.",
   "DigestUnsubscribe.title": "Dejar de recibir el resumen semanal",
   "DigestUnsubscribe.question": "Así dejarás de recibir el resumen semanal por correo.",
   "DigestUnsubscribe.submit": "Dejar de recibir el resumen",
@@ -1841,6 +1855,17 @@ export default {
   "ProfileNotifications.remove": "Quitar<hidden> {device}, añadido el {date}</hidden>",
   "ProfileNotifications.working": "Un momento…",
   "ProfileNotifications.add": "Añadir este dispositivo",
+  "ProfileWeeklyDigest.title": "Resumen semanal",
+  "ProfileWeeklyDigest.on": "Resumen semanal por correo",
+  "ProfileWeeklyDigest.onHint": "Lo que otros cambiaron en tus grupos, una vez por semana.",
+  "ProfileWeeklyDigest.weekday": "Día",
+  "ProfileWeeklyDigest.hour": "Hora",
+  "ProfileWeeklyDigest.save": "Guardar",
+  "ProfileWeeklyDigest.next": "Próximo resumen: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Ahora no se puede leer tu ajuste del resumen. Inténtalo de nuevo más tarde.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Ahora no se puede guardar tu ajuste del resumen. Inténtalo de nuevo más tarde.",
   "ProfilePicture.network": "No se pudo subir tu foto. Revisa tu conexión y vuelve a intentarlo.",
   "ProfilePicture.offline": "Estás sin conexión. Sube tu foto cuando vuelvas a tener conexión.",
   "ProfilePicture.removeFailed":

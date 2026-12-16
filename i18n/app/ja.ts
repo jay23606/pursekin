@@ -1581,6 +1581,20 @@ export default {
     "ファイルのリクエストは1日1回までです。今日の{time}以降にもう一度お試しください。",
   "ProfileExport.tooSoonTomorrow":
     "ファイルのリクエストは1日1回までです。明日の{time}以降にもう一度お試しください。",
+  "ReminderUnsubscribe.title": "リマインダーメールを停止",
+  "ReminderUnsubscribe.question":
+    "すべての世帯について、支払いリマインダーのメールが届かなくなります。",
+  "ReminderUnsubscribe.submit": "リマインダーメールを停止",
+  "ReminderUnsubscribe.unsubscribing": "停止しています…",
+  "ReminderUnsubscribe.unavailable":
+    "リマインダーメールを停止できませんでした。接続を確認して、もう一度お試しください。",
+  "ReminderUnsubscribe.doneTitle": "リマインダーメールを停止しました",
+  "ReminderUnsubscribe.doneText":
+    "支払いリマインダーのメールは届かなくなります。アプリ内のリマインダーとプッシュ通知はそのままです。",
+  "ReminderUnsubscribe.settings": "世帯の一覧",
+  "ReminderUnsubscribe.invalidTitle": "このリンクは使えません",
+  "ReminderUnsubscribe.invalidText":
+    "リンクが不完全か、すでに無効です。最新のリマインダーメールにあるリンクを開いてください。",
   "DigestUnsubscribe.title": "週次ダイジェストを停止",
   "DigestUnsubscribe.question": "週次ダイジェストのメールが届かなくなります。",
   "DigestUnsubscribe.submit": "ダイジェストを停止",
@@ -1601,6 +1615,17 @@ export default {
   "ProfileNotifications.remove": "<hidden>{date}に追加した{device}を</hidden>削除",
   "ProfileNotifications.working": "処理しています…",
   "ProfileNotifications.add": "このデバイスを追加",
+  "ProfileWeeklyDigest.title": "週次ダイジェスト",
+  "ProfileWeeklyDigest.on": "週次ダイジェストのメール",
+  "ProfileWeeklyDigest.onHint": "グループで他の人が変更した内容を、週に1回お届けします。",
+  "ProfileWeeklyDigest.weekday": "曜日",
+  "ProfileWeeklyDigest.hour": "時刻",
+  "ProfileWeeklyDigest.save": "保存",
+  "ProfileWeeklyDigest.next": "次のダイジェスト: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "ダイジェストの設定を今は読み込めません。しばらくしてからもう一度お試しください。",
+  "ProfileWeeklyDigest.saveFailed":
+    "ダイジェストの設定を今は保存できません。しばらくしてからもう一度お試しください。",
   "ProfilePicture.network":
     "写真をアップロードできませんでした。接続を確認して、もう一度お試しください。",
   "ProfilePicture.offline":
