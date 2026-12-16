@@ -1133,6 +1133,18 @@ export default {
   "NotificationsScreen.exportReadyUntil":
     "Ваши данные готовы. До {date} их можно скачать в профиле.",
   "NotificationsScreen.unknown": "У вас новое уведомление.",
+  "NotificationsScreen.billDue": {
+    "one":
+      "<title>{title}</title>, {amount}: срок платежа через {count} день в «<group>{group}</group>».",
+    "few":
+      "<title>{title}</title>, {amount}: срок платежа через {count} дня в «<group>{group}</group>».",
+    "many":
+      "<title>{title}</title>, {amount}: срок платежа через {count} дней в «<group>{group}</group>».",
+    "other":
+      "<title>{title}</title>, {amount}: срок платежа через {count} дня в «<group>{group}</group>».",
+  },
+  "NotificationsScreen.billToday":
+    "<title>{title}</title>, {amount}: срок платежа сегодня в «<group>{group}</group>».",
   "NotificationsScreen.title": "Уведомления",
   "NotificationsScreen.unread": {
     "one": "Непрочитанных: {count}",
@@ -1881,6 +1893,18 @@ export default {
     "Файл можно запрашивать раз в день. Попробуйте сегодня после {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Файл можно запрашивать раз в день. Попробуйте завтра после {time}.",
+  "DigestUnsubscribe.title": "Отключить недельную сводку",
+  "DigestUnsubscribe.question": "Недельная сводка перестанет приходить на почту.",
+  "DigestUnsubscribe.submit": "Отключить сводку",
+  "DigestUnsubscribe.unsubscribing": "Отключаем…",
+  "DigestUnsubscribe.unavailable":
+    "Не удалось отключить сводку. Проверьте подключение и попробуйте ещё раз.",
+  "DigestUnsubscribe.doneTitle": "Сводка отключена",
+  "DigestUnsubscribe.doneText": "Недельная сводка больше не будет приходить на почту.",
+  "DigestUnsubscribe.settings": "Настройки уведомлений",
+  "DigestUnsubscribe.invalidTitle": "Эта ссылка не работает",
+  "DigestUnsubscribe.invalidText":
+    "Ссылка неполная или больше не действует. Откройте ссылку из последнего письма со сводкой.",
   "ProfileNotifications.emptyTitle": "Устройств пока нет",
   "ProfileNotifications.emptyText": "Добавьте этот браузер, чтобы получать в нём уведомления.",
   "ProfileNotifications.unknownDevice": "Неизвестное устройство",

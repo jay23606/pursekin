@@ -1067,6 +1067,13 @@ export default {
   "NotificationsScreen.exportReadyUntil":
     "Tus datos están listos. Descárgalos desde tu perfil antes del {date}.",
   "NotificationsScreen.unknown": "Tienes una notificación nueva.",
+  "NotificationsScreen.billDue": {
+    "one": "<title>{title}</title>, {amount}, vence en {count} día en «<group>{group}</group>».",
+    "many": "<title>{title}</title>, {amount}, vence en {count} días en «<group>{group}</group>».",
+    "other": "<title>{title}</title>, {amount}, vence en {count} días en «<group>{group}</group>».",
+  },
+  "NotificationsScreen.billToday":
+    "<title>{title}</title>, {amount}, vence hoy en «<group>{group}</group>».",
   "NotificationsScreen.title": "Notificaciones",
   "NotificationsScreen.unread": {
     "one": "{count} sin leer",
@@ -1792,6 +1799,18 @@ export default {
     "Puedes solicitar un archivo al día. Vuelve a intentarlo hoy después de las {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Puedes solicitar un archivo al día. Vuelve a intentarlo mañana después de las {time}.",
+  "DigestUnsubscribe.title": "Dejar de recibir el resumen semanal",
+  "DigestUnsubscribe.question": "Así dejarás de recibir el resumen semanal por correo.",
+  "DigestUnsubscribe.submit": "Dejar de recibir el resumen",
+  "DigestUnsubscribe.unsubscribing": "Un momento…",
+  "DigestUnsubscribe.unavailable":
+    "No pudimos desactivar el resumen. Revisa tu conexión e inténtalo de nuevo.",
+  "DigestUnsubscribe.doneTitle": "El resumen está desactivado",
+  "DigestUnsubscribe.doneText": "Ya no recibirás el resumen semanal por correo.",
+  "DigestUnsubscribe.settings": "Ajustes de notificaciones",
+  "DigestUnsubscribe.invalidTitle": "Este enlace no funciona",
+  "DigestUnsubscribe.invalidText":
+    "El enlace está incompleto o ya no funciona. Abre el enlace del último resumen que recibiste por correo.",
   "ProfileNotifications.emptyTitle": "Todavía no hay dispositivos",
   "ProfileNotifications.emptyText": "Añade este navegador para recibir notificaciones en él.",
   "ProfileNotifications.unknownDevice": "Dispositivo desconocido",

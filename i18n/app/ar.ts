@@ -1231,6 +1231,19 @@ export default {
   "NotificationsScreen.exportReady": "بياناتك جاهزة. نزّلها من ملفك الشخصي.",
   "NotificationsScreen.exportReadyUntil": "بياناتك جاهزة. نزّلها من ملفك الشخصي قبل {date}.",
   "NotificationsScreen.unknown": "لديك إشعار جديد.",
+  "NotificationsScreen.billDue": {
+    "zero": "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» اليوم.",
+    "one": "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» بعد يوم واحد.",
+    "two": "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» بعد يومين.",
+    "few":
+      "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» بعد {count} أيام.",
+    "many":
+      "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» بعد {count} يومًا.",
+    "other":
+      "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» بعد {count} يوم.",
+  },
+  "NotificationsScreen.billToday":
+    "يحين موعد <title>{title}</title> ({amount}) في «<group>{group}</group>» اليوم.",
   "NotificationsScreen.title": "الإشعارات",
   "NotificationsScreen.unread": {
     "zero": "لا إشعارات غير مقروءة",
@@ -1983,6 +1996,17 @@ export default {
   "ProfileExport.network": "تعذّر طلب ملفك. تحقّق من اتصالك وحاول مجددًا.",
   "ProfileExport.tooSoonToday": "يمكنك طلب ملف واحد يوميًا. حاول مجددًا بعد {time} اليوم.",
   "ProfileExport.tooSoonTomorrow": "يمكنك طلب ملف واحد يوميًا. حاول مجددًا بعد {time} غدًا.",
+  "DigestUnsubscribe.title": "إيقاف الملخص الأسبوعي",
+  "DigestUnsubscribe.question": "سيتوقف وصول الملخص الأسبوعي إلى بريدك الإلكتروني.",
+  "DigestUnsubscribe.submit": "إيقاف الملخص",
+  "DigestUnsubscribe.unsubscribing": "جارٍ الإيقاف…",
+  "DigestUnsubscribe.unavailable": "تعذّر إيقاف الملخص. تحقق من اتصالك وحاول مرة أخرى.",
+  "DigestUnsubscribe.doneTitle": "تم إيقاف الملخص",
+  "DigestUnsubscribe.doneText": "لن يصلك الملخص الأسبوعي بالبريد الإلكتروني بعد الآن.",
+  "DigestUnsubscribe.settings": "إعدادات الإشعارات",
+  "DigestUnsubscribe.invalidTitle": "هذا الرابط لا يعمل",
+  "DigestUnsubscribe.invalidText":
+    "الرابط ناقص أو لم يعد صالحًا. افتح الرابط في أحدث بريد ملخص وصلك.",
   "ProfileNotifications.emptyTitle": "لا أجهزة بعد",
   "ProfileNotifications.emptyText": "أضف هذا المتصفح لتصلك الإشعارات عليه.",
   "ProfileNotifications.unknownDevice": "جهاز غير معروف",

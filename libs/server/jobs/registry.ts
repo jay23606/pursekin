@@ -76,6 +76,7 @@ import {
   ratesFetchJob,
 } from "./exchange-rates.ts"
 import type { RatesSetup } from "../money/rates-setup.ts"
+import { BILL_REMINDERS_JOB, billRemindersJob } from "./bill-reminders.ts"
 import { RECURRING_ENTRIES_JOB, recurringEntriesJob } from "./recurring-entries.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import {
@@ -96,6 +97,11 @@ import {
   type TelegramNotificationDeps,
   telegramNotificationJob,
 } from "./telegram-notification.ts"
+import {
+  PUSH_NOTIFICATION_JOB,
+  type PushNotificationDeps,
+  pushNotificationJob,
+} from "./push-notification.ts"
 import {
   WEEKLY_DIGEST_MAIL_JOB,
   WEEKLY_DIGEST_SCHEDULE_JOB,
@@ -127,6 +133,8 @@ export interface JobDeps {
   files: ServerFiles | null
   /** Sends to Telegram, or `null` while the bot is off. */
   telegram: TelegramNotificationDeps["client"]
+  /** Sends web pushes, or `null` without a push service. */
+  push: PushNotificationDeps["push"]
   /** Where image processing works on disk, or `null` when the worker has none. */
   imageScratch: ImageScratch | null
   /** IndexNow's key and the website's origin, or `null` while IndexNow is off. */
@@ -400,6 +408,12 @@ export const JOBS: readonly JobDefinition[] = [
         log: mail.log,
       }),
   }),
+  defineJob({
+    kind: PUSH_NOTIFICATION_JOB,
+    label: `Web push notification`,
+    about: { userIn: `push_messages` },
+    handler: ({ sql, mail, push }) => pushNotificationJob({ sql, push, log: mail.log }),
+  }),
   // Claims each due digest and moves it a week on in one transaction: a rerun queues nothing.
   defineJob({
     kind: WEEKLY_DIGEST_SCHEDULE_JOB,
@@ -526,6 +540,13 @@ export const JOBS: readonly JobDefinition[] = [
         log: mail.log,
       }),
   }),
+  // Idempotent: the record of member, rule and date lets a rerun send nothing twice.
+  defineJob({
+    kind: BILL_REMINDERS_JOB,
+    label: `Bill reminders`,
+    repeat: { cron: `15 * * * *` },
+    handler: ({ sql, mail }) => billRemindersJob({ sql, log: mail.log }),
+  }),
   // Free calls only, and idempotent: a rerun skips the stored rates and finds no request to fill.
   defineJob({
     kind: RATES_BACKFILL_JOB,
@@ -578,11 +599,27 @@ export const JOBS: readonly JobDefinition[] = [
 ]
 
 /**
- * The slow job kinds, which the worker runs in a lane of their own beside every other row
+ * The image job kinds, which the worker runs in the image lane beside every other row
  * (docs/jobs.md, "Lanes"): an image takes about ten seconds, and a batch of them would hold up a
- * sign-in code queued after it. A new job that takes seconds belongs here.
+ * sign-in code queued after it. A new job that processes images belongs here.
  */
 export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
+
+/**
+ * The bulk job kinds, which the worker runs in the bulk lane (docs/jobs.md, "Lanes"): long work
+ * (a whole mailing list, a person's whole data, an import file, a video upload, a nightly sweep)
+ * that would hold a sign-in code mail back for minutes. A new job that runs for seconds and is not
+ * an image belongs here.
+ */
+export const BULK_JOB_KINDS: readonly string[] = [
+  SUBSCRIBER_SEND_ISSUE_JOB,
+  DATA_EXPORT_BUILD_JOB,
+  IMPORT_READ_JOB,
+  IMPORT_COMMIT_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
+  OUTBOX_CLEANUP_JOB,
+]
 
 /** The job of `kind`, or `undefined` for a kind no entry has (an old row, a group change). */
 export function jobDefinition(

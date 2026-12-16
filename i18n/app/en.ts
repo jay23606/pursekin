@@ -1033,6 +1033,13 @@ export default {
   "NotificationsScreen.exportReadyUntil":
     "Your data is ready. Download it from your profile until {date}.",
   "NotificationsScreen.unknown": "You have a new notification.",
+  "NotificationsScreen.billDue": {
+    "one": "<title>{title}</title>, {amount}, is due in {count} day in “<group>{group}</group>”.",
+    "other":
+      "<title>{title}</title>, {amount}, is due in {count} days in “<group>{group}</group>”.",
+  },
+  "NotificationsScreen.billToday":
+    "<title>{title}</title>, {amount}, is due today in “<group>{group}</group>”.",
   "NotificationsScreen.title": "Notifications",
   "NotificationsScreen.unread": {
     "one": "{count} unread",
@@ -1699,6 +1706,18 @@ export default {
   "ProfileExport.tooSoonToday": "You can request one file a day. Try again after {time} today.",
   "ProfileExport.tooSoonTomorrow":
     "You can request one file a day. Try again after {time} tomorrow.",
+  "DigestUnsubscribe.title": "Stop the weekly digest",
+  "DigestUnsubscribe.question": "This stops the weekly digest e-mail.",
+  "DigestUnsubscribe.submit": "Stop the digest",
+  "DigestUnsubscribe.unsubscribing": "Stopping…",
+  "DigestUnsubscribe.unavailable":
+    "We couldn't stop the digest. Check your connection and try again.",
+  "DigestUnsubscribe.doneTitle": "The digest is off",
+  "DigestUnsubscribe.doneText": "You won't get the weekly digest e-mail any more.",
+  "DigestUnsubscribe.settings": "Notification settings",
+  "DigestUnsubscribe.invalidTitle": "This link doesn't work",
+  "DigestUnsubscribe.invalidText":
+    "The link is incomplete or no longer works. Open the link in the latest digest e-mail.",
   "ProfileNotifications.emptyTitle": "No devices yet",
   "ProfileNotifications.emptyText": "Add this browser to get notifications on it.",
   "ProfileNotifications.unknownDevice": "Unknown device",

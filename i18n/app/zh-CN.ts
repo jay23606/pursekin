@@ -838,6 +838,12 @@ export default {
   "NotificationsScreen.exportReady": "你的数据已准备好，请在个人资料中下载。",
   "NotificationsScreen.exportReadyUntil": "你的数据已准备好，请在{date}前到个人资料中下载。",
   "NotificationsScreen.unknown": "你有一条新通知。",
+  "NotificationsScreen.billDue": {
+    "other":
+      "“<group>{group}</group>”中的<title>{title}</title>（{amount}）将在 {count} 天后到期。",
+  },
+  "NotificationsScreen.billToday":
+    "“<group>{group}</group>”中的<title>{title}</title>（{amount}）今天到期。",
   "NotificationsScreen.title": "通知",
   "NotificationsScreen.unread": {
     "other": "{count} 条未读",
@@ -1429,6 +1435,16 @@ export default {
   "ProfileExport.network": "无法申请文件。请检查网络连接后重试。",
   "ProfileExport.tooSoonToday": "每天只能申请一个文件。请在今天{time}之后重试。",
   "ProfileExport.tooSoonTomorrow": "每天只能申请一个文件。请在明天{time}之后重试。",
+  "DigestUnsubscribe.title": "停止每周摘要",
+  "DigestUnsubscribe.question": "停止后，你将不再收到每周摘要邮件。",
+  "DigestUnsubscribe.submit": "停止摘要",
+  "DigestUnsubscribe.unsubscribing": "正在停止…",
+  "DigestUnsubscribe.unavailable": "无法停止摘要。请检查网络连接后重试。",
+  "DigestUnsubscribe.doneTitle": "摘要已关闭",
+  "DigestUnsubscribe.doneText": "你将不再收到每周摘要邮件。",
+  "DigestUnsubscribe.settings": "通知设置",
+  "DigestUnsubscribe.invalidTitle": "此链接无效",
+  "DigestUnsubscribe.invalidText": "链接不完整或已失效。请打开最新一封摘要邮件中的链接。",
   "ProfileNotifications.emptyTitle": "还没有设备",
   "ProfileNotifications.emptyText": "添加这个浏览器，即可在上面接收通知。",
   "ProfileNotifications.unknownDevice": "未知设备",

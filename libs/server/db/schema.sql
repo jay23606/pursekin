@@ -1158,6 +1158,19 @@ CREATE TABLE telegram_messages (
 CREATE INDEX idx_telegram_messages_user_id ON telegram_messages (user_id);
 CREATE INDEX idx_telegram_messages_notification_id ON telegram_messages (notification_id);
 
+-- #1807: a notification on its way to the person's devices as a web push. See migration
+-- 2027_01_10_0012_push_messages.sql. The worker's job names this row, reads the notification when
+-- it runs, and deletes the row once it is done.
+CREATE TABLE push_messages (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_id BIGINT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_push_messages_user_id ON push_messages (user_id);
+CREATE INDEX idx_push_messages_notification_id ON push_messages (notification_id);
+
 -- Note attachments (docs/files.md). A file is kept in the file store under `object_key`;
 -- this table says which note it belongs to. A note's group is the file's group, so a file moves
 -- with its note and needs no group column of its own. Deleting the note (its purge, its group's,
@@ -2013,6 +2026,33 @@ CREATE INDEX idx_recurring_rules_deleted_at
 CREATE INDEX idx_recurring_rules_created_by ON recurring_rules (created_by_user_id);
 CREATE INDEX idx_recurring_rules_updated_by ON recurring_rules (updated_by_user_id);
 
+-- A member's bill reminder choice (2027_01_10_0013_bill_reminders.sql): days before a repeating
+-- expense falls due, 0 being the day itself; no row is off. It goes with the membership.
+CREATE TABLE bill_reminder_settings (
+    group_id UUID NOT NULL,
+    user_id INT4 NOT NULL,
+    days_before INT2 NOT NULL,
+    created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (group_id, user_id),
+    FOREIGN KEY (group_id, user_id) REFERENCES group_members (group_id, user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT bill_reminder_settings_days_before_check CHECK (days_before IN (0, 1, 3, 7))
+);
+
+-- The reminders already sent: the key that makes the hourly job idempotent. The nightly cleanup
+-- removes rows whose date is a month past.
+CREATE TABLE bill_reminders_sent (
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rule_id UUID NOT NULL REFERENCES recurring_rules(id) ON DELETE CASCADE,
+    occurrence_date DATE NOT NULL,
+    created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, rule_id, occurrence_date)
+);
+
+CREATE INDEX idx_bill_reminders_sent_occurrence_date ON bill_reminders_sent (occurrence_date);
+CREATE INDEX idx_bill_reminders_sent_rule_id ON bill_reminders_sent (rule_id);
+
 -- Coin prices (2026_12_20_0001_coin_prices.sql): today's price in euros of each listed coin an
 -- account holds, one row per coin, upserted by `rates.fetch`, never a history. Deleted when the
 -- CoinGecko key is removed, as its terms require.
@@ -2398,3 +2438,20 @@ CREATE TABLE bot_entries (
 );
 
 CREATE INDEX idx_bot_entries_created_at ON bot_entries (created_at);
+-- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
+-- migration 2027_01_10_0011_blog_comments.sql.
+CREATE TABLE blog_comments (
+    id UUID PRIMARY KEY,
+    post_id UUID NOT NULL REFERENCES blog_posts(id) ON DELETE CASCADE,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    status VARCHAR(16) DEFAULT 'pending' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    moderated_at TIMESTAMPTZ,
+    moderated_by INT4,
+    CONSTRAINT blog_comments_body_check CHECK (length(btrim(body)) >= 1 AND length(body) <= 2000),
+    CONSTRAINT blog_comments_status_check CHECK (status IN ('pending', 'approved', 'removed'))
+);
+
+CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
+CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
