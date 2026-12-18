@@ -180,6 +180,12 @@ export interface FakeEntry {
   ago: number
   /** It came from the group's one saved statement import ({@link withStatementImport}). */
   fromStatement?: boolean
+  /**
+   * The entry split in parts: each category by its name and a positive amount in the account's
+   * currency. The first part is the entry's own category and the parts add up to `amount`. Absent
+   * means not split. The budgets count each part by its own category.
+   */
+  parts?: { category: string; amount: number }[]
 }
 
 /**
@@ -1033,7 +1039,11 @@ export function fakeDemoData(seed: number, now: Date): FakeDemoData {
     withRecurring(
       recurringTools,
       withGoals(
-        withBudgets(budgetTools, withTransfers(transferTools, withEntries(entryTools, group)), now),
+        withBudgets(
+          budgetTools,
+          withSplitBill(withTransfers(transferTools, withEntries(entryTools, group))),
+          now,
+        ),
         now,
       ),
     )
@@ -1122,7 +1132,11 @@ export function fakeWorkspace(seed: number, now: Date = new Date()): FakeGroup[]
     withRecurring(
       recurringTools,
       withGoals(
-        withBudgets(budgetTools, withTransfers(transferTools, withEntries(entryTools, group)), now),
+        withBudgets(
+          budgetTools,
+          withSplitBill(withTransfers(transferTools, withEntries(entryTools, group))),
+          now,
+        ),
         now,
       ),
     )
@@ -1427,8 +1441,9 @@ export const DEMO_MOVE = { from: `Food`, to: `Housing`, amount: 100_00, currency
 /**
  * `group` with monthly limits from the current month in its time zone: {@link DEMO_NEAR}'s at
  * about 90 % of what it spent this month, {@link DEMO_OVER}'s at about 80 % (spending at 125 %),
- * both in their one account's currency so no rate moves them, and Food's {@link FOOD_LIMIT}. Each
- * limit is a whole euro or dollar: rounded up near, down over. A category with no entry this
+ * both in their one account's currency, and Food's {@link FOOD_LIMIT}. A euro split part counts in
+ * Eating out at its face value, unconverted. Each limit is a whole euro or dollar: rounded up
+ * near, down over. A category with no entry this
  * month (just after the 1st, or a young household) gets one, written between the month's start
  * and now and after its account was made, so both bars always have spending. Every draw happens
  * either way, so the month changes no other group's rows.
@@ -1451,8 +1466,10 @@ function withBudgets(tools: Tools, group: FakeGroup, now: Date): FakeGroup {
     const amount = tools.int(plan.amount[0], plan.amount[1])
     const share = tools.random()
     const spent = entries
-      .filter((entry) => entry.category === plan.category && thisMonth(entry.ago))
-      .reduce((sum, entry) => sum + entry.amount, 0)
+      .filter((entry) => thisMonth(entry.ago))
+      .flatMap((entry) => entry.parts ?? [entry])
+      .filter((part) => part.category === plan.category)
+      .reduce((sum, part) => sum + part.amount, 0)
     if (spent > 0) return spent
     const author = authorAt(ago, share, account.author)
     const { category, memo } = plan
@@ -1493,6 +1510,35 @@ function withBudgets(tools: Tools, group: FakeGroup, now: Date): FakeGroup {
   }
   budgets.push(...DEMO_ENVELOPES.map((envelope) => ({ ...envelope, currency: `EUR`, author })))
   return { ...group, entries: sorted, budgets, moves: [{ ...DEMO_MOVE, author }] }
+}
+
+/** The share of the split supermarket bill that goes to Eating out, in percent. */
+const SPLIT_EATING_OUT_PERCENT = 30
+
+/**
+ * Splits the newest Groceries entry of the euro account, whatever its date, into Groceries and
+ * Eating out (a ready meal from the deli) and names it `Supermarket`, so a visitor sees a split
+ * entry. Both categories are children of Food, so Food's total and limit do not move. It runs
+ * before {@link withBudgets}, which counts each part by its own category, so Eating out's limit
+ * is sized with its part and its spending stays at about 125 %. A household with no such entry
+ * has no split.
+ */
+function withSplitBill(group: FakeGroup): FakeGroup {
+  const bills = group.entries.filter((entry) =>
+    entry.account === 0 && entry.category === `Groceries`
+  )
+  if (bills.length === 0) return group
+  const bill = bills.reduce((newest, entry) => entry.ago < newest.ago ? entry : newest)
+  const eatingOut = Math.round(bill.amount * SPLIT_EATING_OUT_PERCENT / 100)
+  const split = {
+    ...bill,
+    memo: `Supermarket`,
+    parts: [
+      { category: `Groceries`, amount: bill.amount - eatingOut },
+      { category: `Eating out`, amount: eatingOut },
+    ],
+  }
+  return { ...group, entries: group.entries.map((entry) => entry === bill ? split : entry) }
 }
 
 /**
