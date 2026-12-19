@@ -2716,6 +2716,8 @@ export default {
   "AccountEditor.amountTooLarge": "Der Betrag ist zu groß.",
   "AccountEditor.amountCleared":
     "{amount} passt nicht in {currency}, deshalb wurde der Anfangsbestand geleert. Gib ihn neu ein.",
+  "MoneyField.amountCleared":
+    "{amount} passt nicht in {currency}, deshalb wurde das Feld geleert. Gib den Betrag neu ein.",
   "AccountEditor.back": "Zurück zu den Konten",
   "AccountEditor.balance": "Kontostand",
   "AccountEditor.cancel": "Abbrechen",
@@ -3850,7 +3852,7 @@ export default {
   "Positions.readOnly": "Du kannst Positionen ansehen. Nur Bearbeiter können sie ändern.",
   "Positions.averageCost": "Ø Kaufkurs {price}",
   "Positions.importCsv": "Aus CSV importieren",
-  "PositionEditor.title": "Position bearbeiten",
+  "PositionEditor.title": "Position",
   "PositionEditor.new": "Neue Position",
   "PositionEditor.loading": "Position wird geladen …",
   "PositionEditor.notFound": "Position nicht gefunden",

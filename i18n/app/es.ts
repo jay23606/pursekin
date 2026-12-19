@@ -2815,6 +2815,8 @@ export default {
   "AccountEditor.amountTooLarge": "El importe es demasiado grande.",
   "AccountEditor.amountCleared":
     "{amount} no se puede expresar en {currency}, así que vaciamos el saldo inicial. Escríbelo de nuevo.",
+  "MoneyField.amountCleared":
+    "{amount} no se puede expresar en {currency}, así que vaciamos el campo. Escríbelo de nuevo.",
   "AccountEditor.back": "Volver a las cuentas",
   "AccountEditor.balance": "Saldo",
   "AccountEditor.cancel": "Cancelar",
@@ -3980,7 +3982,7 @@ export default {
   "Positions.readOnly": "Puedes ver las posiciones. Solo los editores pueden cambiarlas.",
   "Positions.averageCost": "Coste medio {price}",
   "Positions.importCsv": "Importar desde CSV",
-  "PositionEditor.title": "Editar posición",
+  "PositionEditor.title": "Posición",
   "PositionEditor.new": "Nueva posición",
   "PositionEditor.loading": "Cargando la posición…",
   "PositionEditor.notFound": "Posición no encontrada",

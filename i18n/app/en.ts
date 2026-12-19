@@ -2382,6 +2382,7 @@ export default {
   "AccountEditor.amountTooLarge": "This amount is too large.",
   "AccountEditor.amountCleared":
     "{amount} does not fit {currency}, so the starting balance was cleared. Type it again.",
+  "MoneyField.amountCleared": "{amount} does not fit {currency}, so it was cleared. Type it again.",
   "AccountEditor.amountNoDecimals": "{currency} has no cents: type a whole amount.",
   "AccountEditor.amountDecimals": {
     "one": "{currency} takes at most {count} decimal.",
@@ -3650,7 +3651,7 @@ export default {
   "Positions.readOnly": "You can view positions. Only editors can change them.",
   "Positions.averageCost": "Average cost {price}",
   "Positions.importCsv": "Import from CSV",
-  "PositionEditor.title": "Edit position",
+  "PositionEditor.title": "Position",
   "PositionEditor.new": "New position",
   "PositionEditor.loading": "Loading the position…",
   "PositionEditor.notFound": "Position not found",
