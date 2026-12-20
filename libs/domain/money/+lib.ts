@@ -102,6 +102,9 @@ export const COIN_PRICE_SOURCE = "coingecko"
  */
 export const COIN_PRICE_MONTHLY_CAP = 10_000
 
+/** Twelve Data, which prices the holdings: its id as the ts-libs client names itself. */
+export const SECURITY_PRICE_SOURCE = "twelvedata"
+
 /**
  * The most calls the daily job makes to Twelve Data in one calendar month: the free key's 800
  * credits a day for 30 days. One call prices one holding.
@@ -479,8 +482,8 @@ export function readHouseholdSettings(value: unknown): HouseholdSettings | null 
 /**
  * The admin's Exchange rates page (`GET /api/admin/rates`): the daily job's last run, each
  * source's last fetch, the main currencies in use with no rate on the latest rate day, the paid
- * fallback's calls this month, the last 7 days, and the coin prices. It names no household and
- * counts none.
+ * fallback's calls this month, the last 7 days, the coin prices and the security prices' job
+ * state. It names no household and counts none.
  */
 export interface AdminRatesSnapshot {
   /** The daily job's last finished run, or `null` before the first. */
@@ -501,6 +504,20 @@ export interface AdminRatesSnapshot {
   coins: {
     prices: { coin: string; price: string; date: string; fetchedAt: string }[]
     unpriced: string[]
+    calls: { used: number; cap: number; resetsOn: string } | null
+  }
+  /**
+   * Twelve Data's security prices, of the holdings a live position names: when the job last asked
+   * it (ISO 8601, `null` for never), the newest close stored (`YYYY-MM-DD`), the holdings whose
+   * last call failed with when (newest failure first, at most 20, `exchange` empty for none),
+   * how many there are in all, and the calls this month against the monthly cap, or `null` while
+   * security prices are off (no Twelve Data key is set).
+   */
+  securities: {
+    lastAttemptAt: string | null
+    latestDate: string | null
+    failed: { ticker: string; exchange: string; failedAt: string }[]
+    failedTotal: number
     calls: { used: number; cap: number; resetsOn: string } | null
   }
 }
