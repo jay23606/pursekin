@@ -759,13 +759,27 @@ describe("the public website", () => {
     expect(await response.text()).toContain("prefers-color-scheme")
   })
 
-  it("links the Household card to the app's sign-up and the Self-host card to GitHub, each named for Umami", async () => {
-    const { html } = await page("/pricing")
+  it("links the Household card to the newsletter in the page's language, never to the app's closed sign-up, and the Self-host card to GitHub, each named for Umami", async () => {
+    const links = [["/pricing", "/subscribe"], ["/de/pricing", "/de/subscribe"]]
+    for (const [path, subscribePath] of links) {
+      const { html } = await page(path)
 
-    const signUp = html.match(/<a[^>]*data-e2e="pricing-signup"[^>]*>/)?.[0]
-    expect(hrefOf(signUp)).toBe(`${spa}/sign-up`)
-    expect(signUp).toContain(`data-umami-event="signup"`)
-    expect(signUp).toContain(`data-umami-event-from="pricing"`)
+      const notify = html.match(/<a[^>]*data-e2e="pricing-notify"[^>]*>/)?.[0]
+      expect(hrefOf(notify), path).toBe(subscribePath)
+      expect(notify, path).toContain(`data-umami-event="notify"`)
+      expect(notify, path).toContain(`data-umami-event-from="pricing"`)
+      expect(html, path).not.toContain(`href="${spa}/sign-up"`)
+    }
+    const closed = await page("/pricing")
+    expect(closed.html).toMatch(
+      /<p[^>]*data-e2e="pricing-cloud-closed"[^>]*>The cloud is not open yet\./,
+    )
+    const closedDe = await page("/de/pricing")
+    const note = closedDe.html.match(
+      /<p[^>]*data-e2e="pricing-cloud-closed"[^>]*>[\s\S]*?<\/p>/,
+    )?.[0]
+    expect(hrefOf(note?.match(/<a[^>]*>/)?.[0])).toBe("/de/subscribe")
+    const { html } = closed
     const github = html.match(/<a[^>]*data-e2e="pricing-github"[^>]*>/)?.[0]
     expect(hrefOf(github)).toBe(REPOSITORY_URL)
     expect(github).toContain(`data-umami-event="github"`)
@@ -1019,6 +1033,16 @@ describe("the public website", () => {
     const { html } = await page("/unsubscribe")
 
     expect(html).toContain(`<meta name="robots" content="noindex, nofollow"`)
+  })
+
+  it("keeps the pricing page out of search results in every language, with no language alternates", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, `/pricing`)
+      const { html } = await page(path)
+
+      expect(html, path).toContain(`<meta name="robots" content="noindex, nofollow"`)
+      expect(html, path).not.toContain(`rel="alternate" hreflang=`)
+    }
   })
 
   it("points robots.txt at the sitemap on the website's own origin", async () => {
