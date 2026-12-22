@@ -10,7 +10,9 @@ import {
   type AccountsDependencies,
   createAccountsStore,
 } from "./accounts.ts"
+import { memoryReads } from "./memory-reads.ts"
 import { withTranslatedErrors } from "./realtime-call.ts"
+import type { LocalReads } from "../modules.ts"
 
 const groupId = "g-1"
 
@@ -58,7 +60,7 @@ function planRefused() {
 }
 
 /** A store over fake calls that records each one; `live` and `trash` are what the server holds. */
-function harness(overrides: Partial<AccountsDependencies> = {}) {
+function harness(overrides: Partial<AccountsDependencies> = {}, device?: LocalReads) {
   const calls: { name: string; input: unknown }[] = []
   let live = [item("a", { name: "Cash", balance: 700, startingBalance: 500 }), item("b")]
   let trash: AccountItem[] = []
@@ -113,7 +115,7 @@ function harness(overrides: Partial<AccountsDependencies> = {}) {
     },
     newId: () => "new-1",
     ...overrides,
-  })
+  }, device)
   return { store, calls }
 }
 
@@ -446,5 +448,14 @@ describe("accounts store", () => {
     expect(store.valueError.value).toBe(`AccountValue.conflict`)
     expect(reads).toBe(2)
     expect(store.pendingId.value).toBeNull()
+  })
+
+  it("keeps the household's accounts under the key older devices saved them at", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    await harness({}, memoryReads(() => 1_000, entries)).store.open(groupId)
+    // The literal key: a renamed key would leave every device's saved list unread.
+    expect([...entries.keys()]).toEqual([`accounts:${groupId}`])
+    const saved = entries.get(`accounts:${groupId}`)?.value as AccountItem[]
+    expect(saved.map((account) => account.name)).toEqual([`Cash`, `b`])
   })
 })
