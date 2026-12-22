@@ -2464,6 +2464,7 @@ export default {
   "AdminAccounts.topHouseholds": "Famílias com mais contas",
   "AdminAuditEvent.financeAccountArchived": "Conta financeira arquivada",
   "AdminAuditEvent.mainCurrencyChanged": "Moeda principal alterada",
+  "AdminAuditEvent.aiReviewChanged": "Revisão por IA ativada ou desativada",
   "AdminAuditEvent.financeAccountCreated": "Conta financeira adicionada",
   "AdminAuditEvent.financeAccountDefaultCleared": "Conta financeira padrão removida",
   "AdminAuditEvent.financeAccountValueSet": "Valor da conta financeira atualizado",
