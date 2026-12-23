@@ -13,9 +13,12 @@ import { ENGLISH, englishLeft, PSEUDO } from "./i18n-testing.ts"
 import {
   ClipperConnectScreen,
   type ClipperConnectScreenProps,
+  ClipperDrafts,
+  type ClipperDraftsProps,
   ClipperFooter,
   ClipperProblemScreen,
   ClipperSavedScreen,
+  ClipperSummary,
 } from "./clipper-screens.tsx"
 
 const window = new Window({ url: "chrome-extension://clipper/popup.html" })
@@ -182,6 +185,51 @@ describe("ClipperSavedScreen", () => {
     expect(open.getAttribute("href")).toBe(href)
     expect(open.getAttribute("target")).toBe("_blank")
     expect(find(`[data-e2e="clipper-saved"]`).textContent).toContain("added to your household")
+  })
+})
+
+describe("ClipperDrafts", () => {
+  const refused = [{
+    id: "a",
+    memo: "",
+    amount: 500,
+    currency: "USD",
+    reason: "Code.internal",
+  }]
+  const drafts = (
+    props: Partial<ClipperDraftsProps> = {},
+  ) => <ClipperDrafts refused={[]} onDelete={() => {}} {...props} />
+
+  it("draws nothing with no drafts", async () => {
+    await mount(drafts())
+
+    expect(document.body.textContent).toBe("")
+    expect(document.querySelector("section")).toBeNull()
+  })
+
+  it("names a draft with no note and offers no Edit without a form", async () => {
+    await mount(drafts({ refused }))
+
+    expect(find(`[data-e2e="clipper-refused"]`).textContent).toContain("Entry without a note")
+    expect(document.querySelector(`[data-e2e="clipper-draft-edit"]`)).toBeNull()
+    expect(document.querySelector(`[data-e2e="clipper-draft-delete"]`)).not.toBeNull()
+  })
+})
+
+describe("ClipperSummary", () => {
+  it("announces both counts in one region that was there before", async () => {
+    await mount(<ClipperSummary pending={0} refused={0} onSeeWhy={() => {}} />)
+    const region = find(`[aria-live="polite"]`)
+    expect(document.body.textContent).toBe("")
+
+    await mount(<ClipperSummary pending={2} refused={2} onSeeWhy={() => {}} />)
+
+    expect(region.isConnected).toBe(true)
+    expect(region.textContent).toContain("2 entries waiting to be sent")
+    expect(region.textContent).toContain("2 entries weren't added")
+    expect(region.querySelectorAll("button").length).toBe(0)
+    expect(region.querySelectorAll(`[aria-live], [role="status"], [role="alert"]`).length).toBe(0)
+    expect(document.querySelectorAll(`[aria-live]`).length).toBe(1)
   })
 })
 

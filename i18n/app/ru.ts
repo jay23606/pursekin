@@ -4307,4 +4307,42 @@ export default {
   "Clipper.open": "Открыть в Pursekin",
   "Clipper.connectedTo": "Подключено к {host}",
   "Clipper.disconnect": "Отключить",
+  "Clipper.offline":
+    "Нет соединения, поэтому форма пустая. То, что вы сохраните, останется на этом устройстве и отправится позже.",
+  "Clipper.keptTitle": "Сохранено на этом устройстве",
+  "Clipper.kept":
+    "Запись отправится, когда вы в следующий раз откроете Clipper при наличии соединения.",
+  "Clipper.notSaved": "Не удалось сохранить операцию на этом устройстве. Попробуйте ещё раз.",
+  "Clipper.waiting": {
+    "one": "{count} операция ждёт отправки",
+    "few": "{count} операции ждут отправки",
+    "many": "{count} операций ждут отправки",
+    "other": "{count} операции ждут отправки",
+  },
+  "Clipper.refusedTitle": "Не добавлены",
+  "Clipper.noMemo": "Операция без комментария",
+  "Clipper.edit": "Изменить",
+  "Clipper.delete": "Удалить",
+  "Clipper.leaveTitle": "На устройстве остались операции",
+  "Clipper.leaveBody":
+    "Они ещё не добавлены в семью. Если оставить их, подключитесь к той же семье, чтобы отправить.",
+  "Clipper.leaveClose": "Не отключаться",
+  "Clipper.keepDrafts": "Оставить",
+  "Clipper.deleteDrafts": "Удалить",
+  "Clipper.deleteFailed": "Не удалось удалить. Попробуйте ещё раз.",
+  "Clipper.deleteTitle": "Удалить эту операцию?",
+  "Clipper.deleteBody":
+    "{memo}, {amount}. Операция будет удалена с этого устройства. В семью она так и не была добавлена.",
+  "Clipper.deleteEntry": "Удалить операцию",
+  "Clipper.deleteCancel": "Отмена",
+  "Clipper.deleteEntryFailed": "Не удалось удалить. Попробуйте ещё раз.",
+  "Clipper.notAdded": {
+    "one": "{count} операция не добавлена",
+    "few": "{count} операции не добавлены",
+    "many": "{count} операций не добавлено",
+    "other": "{count} операции не добавлено",
+  },
+  "Clipper.seeWhy": "Почему?",
+  "Clipper.unreadTitle": "На устройстве могли остаться операции",
+  "Clipper.unreadBody": "Их не удалось прочитать. Оставьте их на этом устройстве или удалите.",
 } satisfies Catalog

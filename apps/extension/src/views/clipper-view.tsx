@@ -2,14 +2,17 @@
  * The Clipper's popup: connect once, then on every click check the household's AI, read the page
  * only when it is on, and offer the entry prefilled or blank. Before Save the server gets the AI
  * check, the accounts, the categories and, with the AI on, the page's visible text: nothing else.
+ * Every Save goes through the queue of `entry-queue.ts`; what waits there is sent while the popup is
+ * open.
  *
  * @module
  */
 import type { JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useMemo, useState } from "preact/hooks"
 import type { PurchaseDraft } from "@spy4x/bank-statements/purchase"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Notice } from "@spy4x/preact-ui/notice"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deviceFormat } from "@spy4x/time/format"
 import { todayInTz } from "@spy4x/time/tz"
 import { entryChange } from "@domain/transactions"
@@ -17,9 +20,15 @@ import { PRODUCT_NAME } from "@ui/brand.ts"
 import {
   type ClipperConnectErrors,
   ClipperConnectScreen,
+  ClipperDeleteDialog,
+  ClipperDrafts,
   ClipperFooter,
+  ClipperKeptScreen,
+  ClipperLeaveDialog,
   ClipperProblemScreen,
+  type ClipperRefusedDraft,
   ClipperSavedScreen,
+  ClipperSummary,
 } from "@ui/clipper-screens.tsx"
 import { useAppText } from "@ui/i18n.ts"
 import { type Message, messageText } from "@ui/message.ts"
@@ -28,7 +37,7 @@ import {
   type TransactionEditorValue,
 } from "@ui/transaction-editor-screen.tsx"
 import { clearUnfitParts } from "../../../spa/src/state/transaction-parts.ts"
-import { type AiState, ApiFailure, type Connection, type EntryFields, tokenApi } from "../api.ts"
+import { type AiState, ApiFailure, type Connection, tokenApi } from "../api.ts"
 import { allowServer, forget, keep, kept, openTab, pageText } from "../browser.ts"
 import { DEFAULT_SERVER, groupIdFrom, serverOrigin } from "../connection.ts"
 import {
@@ -37,14 +46,22 @@ import {
   type EntryLists,
   entryReferences,
   NO_ENTRY_ERRORS,
-  refusalErrors,
 } from "../entry-form.ts"
+import {
+  CONNECTION_REFUSALS,
+  createEntryQueue,
+  type Draft,
+  type EntryQueue,
+  type QueuePorts,
+  refusalOf,
+} from "../entry-queue.ts"
 
 type Phase =
   | { at: `loading` }
   | { at: `connect` }
   | { at: `problem`; message: Message; retry: boolean }
-  | { at: `entry`; lists: EntryLists; notice: Message }
+  | { at: `entry`; lists: EntryLists; notice: Message | null }
+  | { at: `kept`; id: string }
   | { at: `saved` }
 
 const BLANK_CONNECT = { server: DEFAULT_SERVER, token: ``, group: `` }
@@ -54,9 +71,6 @@ const NO_CONNECT_ERRORS: ClipperConnectErrors = {
   group: null,
   form: null,
 }
-
-/** Refusals that the same connection gets again on a retry: only Disconnect helps. */
-const LASTING = [`TOKEN_INVALID`, `TOKEN_SCOPE`, `GROUP_NOT_FOUND`, `ROLE_INSUFFICIENT`]
 
 function failureOf(cause: unknown): ApiFailure {
   return cause instanceof ApiFailure ? cause : new ApiFailure(`UNREACHABLE`)
@@ -117,8 +131,34 @@ async function connectErrors(connection: Connection): Promise<ClipperConnectErro
   }
 }
 
-/** The popup, from the kept connection or the connect form to the saved entry. */
-export function ClipperView(): JSX.Element {
+/** The form's field a refusal names, `null` when it names neither. */
+function fieldToFix(refusal: Message): `account` | `category` | null {
+  const reason = typeof refusal === `object` && `error` in refusal ? refusal.error.reason : ``
+  if (reason?.startsWith(`ACCOUNT_`)) return `account`
+  return reason?.startsWith(`CATEGORY_`) ? `category` : null
+}
+
+/** A refused draft as its row and its delete dialog show it. */
+function listed(draft: Draft): ClipperRefusedDraft {
+  return {
+    id: draft.entityId,
+    memo: draft.payload.fields.memo,
+    amount: draft.payload.fields.amount,
+    currency: draft.payload.fields.currency,
+    reason: refusalOf(draft),
+  }
+}
+
+/** Sends what waits; storage that fails shows on the next Save. */
+function send(queue: EntryQueue): void {
+  queue.flush().catch((error) => console.error(`Clipper: the waiting drafts were not sent`, error))
+}
+
+/**
+ * The popup, from the kept connection or the connect form to the saved entry. `queuePorts` replaces
+ * what the queue takes from the browser.
+ */
+export function ClipperView({ queuePorts }: { queuePorts?: QueuePorts }): JSX.Element {
   const t = useAppText()
   const [connection, setConnection] = useState<Connection | null>(null)
   const [phase, setPhase] = useState<Phase>({ at: `loading` })
@@ -128,12 +168,93 @@ export function ClipperView(): JSX.Element {
   const [value, setValue] = useState<TransactionEditorValue | null>(null)
   const [errors, setErrors] = useState(NO_ENTRY_ERRORS)
   const [saving, setSaving] = useState(false)
-  const save = useRef<(entry: EntryFields) => Promise<string>>()
+  const [lists, setLists] = useState<EntryLists | null>(null)
+  const [drafts, setDrafts] = useState<readonly Draft[]>([])
+  /** Why Disconnect asks first: drafts wait, or the storage that may hold them cannot be read. */
+  const [leaving, setLeaving] = useState<`waiting` | `unreadable` | null>(null)
+  /** The form holds a refused draft opened again. */
+  const [reopened, setReopened] = useState(false)
+  const [leaveError, setLeaveError] = useState<Message | null>(null)
+  /** The id of the draft in the form, made once, so a second press adds nothing. */
+  const [draftId, setDraftId] = useState(``)
+  /** The field a reopened draft's refusal names, which the form focuses instead of the amount. */
+  const [focusField, setFocusField] = useState<`account` | `category` | null>(null)
+  /** The refused draft whose deletion is asked about. */
+  const [deleting, setDeleting] = useState<Draft | null>(null)
+  const [deleteError, setDeleteError] = useState<Message | null>(null)
+  const [deletions, setDeletions] = useState(0)
+  const queue = useMemo(
+    () => connection && createEntryQueue(connection, queuePorts),
+    [connection],
+  )
+
+  useEffect(() => {
+    if (!queue) return
+    const stop = queue.subscribe(setDrafts)
+    const flush = () => send(queue)
+    flush()
+    addEventListener(`online`, flush)
+    return () => {
+      stop()
+      removeEventListener(`online`, flush)
+      setDrafts([])
+    }
+  }, [queue])
+
+  /** A new `id` remounts the form, which then takes focus and scrolls into view. */
+  function showEntry(
+    next: EntryLists,
+    form: TransactionEditorValue,
+    notice: Message | null,
+    id = uuidV7(),
+    field: `account` | `category` | null = null,
+  ): void {
+    setDraftId(id)
+    setReopened(false)
+    setFocusField(field)
+    setLists(next)
+    setValue(form)
+    setErrors(NO_ENTRY_ERRORS)
+    setPhase({ at: `entry`, lists: next, notice })
+  }
+
+  /** A refused draft back in the form, under its own id, with why it was refused. */
+  function edit(draft: Draft): void {
+    const refusal = refusalOf(draft)
+    showEntry(lists!, draft.payload.value, null, draft.entityId, fieldToFix(refusal))
+    setReopened(true)
+    setErrors({ ...NO_ENTRY_ERRORS, form: refusal })
+  }
+
+  async function deleteDraft(): Promise<void> {
+    try {
+      await queue!.remove(deleting!)
+    } catch {
+      setDeleteError(`Clipper.deleteEntryFailed`)
+      return
+    }
+    setDeleting(null)
+    setDeletions(deletions + 1)
+  }
+
+  // The pressed Delete is gone with its row, so focus moves on once the dialog has closed.
+  useEffect(() => {
+    if (deletions) document.getElementById(`clipper-disconnect`)?.focus()
+  }, [deletions])
+
+  // A draft refused while its "kept" screen is up goes back into the form.
+  const keptDraft = phase.at === `kept`
+    ? drafts.find((draft) => draft.entityId === phase.id)
+    : undefined
+  useEffect(() => {
+    if (keptDraft?.status === `conflict`) edit(keptDraft)
+  }, [keptDraft?.status])
 
   async function open(next: Connection): Promise<void> {
     setConnection(next)
     setPhase({ at: `loading` })
     const api = tokenApi(next)
+    const today = () => todayInTz(deviceFormat().timeZone)
     try {
       const ai = await api.probe()
       const [accounts, categories, read, last] = await Promise.all([
@@ -142,18 +263,33 @@ export function ClipperView(): JSX.Element {
         pageDraft(api, ai),
         kept(),
       ])
-      const lists = {
+      const live = {
         accounts: accounts.filter((account) => !account.archived),
         categories: categories.filter((category) => !category.archived),
       }
-      const today = todayInTz(deviceFormat().timeZone)
-      save.current = api.entrySave()
-      setValue(draftValue({ ...lists, draft: read.draft, kept: last, today }))
-      setErrors(NO_ENTRY_ERRORS)
-      setPhase({ at: `entry`, lists, notice: read.notice })
+      // Only the next opening without a connection needs them: the live form opens either way.
+      await keep({ lists: { ...live, server: next.server, groupId: next.groupId } }).catch((
+        error,
+      ) => console.error(`Clipper: the lists were not kept`, error))
+      showEntry(
+        live,
+        draftValue({ ...live, draft: read.draft, kept: last, today: today() }),
+        read.notice,
+      )
     } catch (cause) {
       const failure = failureOf(cause)
-      setPhase({ at: `problem`, message: said(failure), retry: !LASTING.includes(failure.reason) })
+      const last = await kept()
+      // Another household's accounts must not be offered for this one.
+      const own = last.lists?.server === next.server && last.lists.groupId === next.groupId
+        ? last.lists
+        : null
+      if (failure.reason === `UNREACHABLE` && own) {
+        const form = draftValue({ ...own, draft: null, kept: last, today: today() })
+        showEntry(own, form, `Clipper.offline`)
+        return
+      }
+      const retry = !CONNECTION_REFUSALS.includes(failure.reason)
+      setPhase({ at: `problem`, message: said(failure), retry })
     }
   }
 
@@ -200,14 +336,39 @@ export function ClipperView(): JSX.Element {
   }
 
   async function disconnect(): Promise<void> {
+    const found = await queue!.destroyIfEmpty().catch((error) => {
+      console.error(`Clipper: the queue stayed`, error)
+      return `deleted` as const
+    })
+    if (found !== `deleted`) {
+      setLeaveError(null)
+      setLeaving(found)
+      return
+    }
+    await leave()
+  }
+
+  async function deleteAndLeave(): Promise<void> {
+    try {
+      await queue!.destroy()
+    } catch {
+      setLeaveError(`Clipper.deleteFailed`)
+      return
+    }
+    await leave()
+  }
+
+  async function leave(): Promise<void> {
     await forget()
+    setLeaving(null)
     setConnection(null)
     setValue(null)
+    setLists(null)
     setPhase({ at: `connect` })
   }
 
   async function saveEntry(lists: EntryLists): Promise<void> {
-    if (!value || !save.current) return
+    if (!value || !queue) return
     const checked = entryFields(value, lists)
     if (`errors` in checked) {
       setErrors(checked.errors)
@@ -215,99 +376,172 @@ export function ClipperView(): JSX.Element {
     }
     setSaving(true)
     setErrors(NO_ENTRY_ERRORS)
+    const id = draftId
     try {
-      await save.current(checked.fields)
+      const outcome = await queue.save(id, { fields: checked.fields, value }, reopened)
+      if (outcome.kind === `refused`) {
+        setErrors({ ...NO_ENTRY_ERRORS, form: outcome.message })
+        return
+      }
+      // The entry is saved by now: only the next form's defaults are at stake.
       await keep({ accountId: checked.fields.accountId, categoryId: checked.fields.categoryId })
-      setPhase({ at: `saved` })
-    } catch (cause) {
-      setErrors(refusalErrors(failureOf(cause)))
+        .catch((error) => console.error(`Clipper: the last choices were not kept`, error))
+      setPhase(
+        outcome.kind === `sent`
+          ? { at: `saved` }
+          : outcome.kind === `kept`
+          ? { at: `kept`, id }
+          : { at: `problem`, message: outcome.message, retry: false },
+      )
+    } catch {
+      setErrors({ ...NO_ENTRY_ERRORS, form: `Clipper.notSaved` })
     } finally {
       setSaving(false)
     }
   }
 
+  const draftOf = (id: string) => drafts.find((draft) => draft.entityId === id)!
+  // The draft open in the form is not listed, so it cannot be deleted or reopened from under it.
+  const refused = drafts.filter((draft) =>
+    draft.status === `conflict` && !(phase.at === `entry` && draft.entityId === draftId)
+  )
   const footer = connection && (
-    <ClipperFooter
-      host={new URL(connection.server).host}
-      onDisconnect={disconnect}
-      disabled={saving}
+    <>
+      <ClipperDrafts
+        refused={refused.map(listed)}
+        disabled={saving}
+        onEdit={lists ? (id) => edit(draftOf(id)) : undefined}
+        onDelete={(id) => {
+          setDeleteError(null)
+          setDeleting(draftOf(id))
+        }}
+      />
+      {deleting && (
+        <ClipperDeleteDialog
+          draft={listed(deleting)}
+          error={deleteError}
+          onDelete={deleteDraft}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+      <ClipperFooter
+        host={new URL(connection.server).host}
+        onDisconnect={disconnect}
+        disabled={saving}
+      />
+      <ClipperLeaveDialog
+        open={leaving !== null}
+        unreadable={leaving === `unreadable`}
+        error={leaveError}
+        onKeep={leave}
+        onDelete={deleteAndLeave}
+        onClose={() => setLeaving(null)}
+      />
+    </>
+  )
+  const savedScreen = () => (
+    <ClipperSavedScreen
+      href={`${connection!.server}/transactions?group=${connection!.groupId}`}
+      footer={footer}
     />
   )
-  switch (phase.at) {
-    case `loading`:
-      return (
-        <>
-          <h1 class="sr-only">{`${PRODUCT_NAME} Clipper`}</h1>
-          <LoadingSpinner class="mx-auto my-16" />
-        </>
-      )
-    case `connect`:
-      return (
-        <ClipperConnectScreen
-          value={form}
-          onChange={(next) => setForm({ ...form, ...next })}
-          errors={formErrors}
-          pending={pending}
-          onConnect={connect}
-        />
-      )
-    case `problem`:
-      return (
-        <ClipperProblemScreen
-          message={phase.message}
-          onRetry={phase.retry && connection ? () => open(connection) : undefined}
-          footer={footer}
-        />
-      )
-    case `saved`:
-      return (
-        <ClipperSavedScreen
-          href={`${connection!.server}/transactions?group=${connection!.groupId}`}
-          footer={footer}
-        />
-      )
-    case `entry`: {
-      const { lists } = phase
-      const references = entryReferences(lists)
-      return (
-        <>
-          <TransactionEditorScreen
-            group={{
-              id: connection!.groupId,
-              name: new URL(connection!.server).host,
-              canWrite: true,
-            }}
-            loading={false}
-            notFound={false}
-            transaction={null}
-            value={value!}
-            onChange={(next) => {
-              const changed = entryChange(value!, next, references)
-              setValue(
-                next.kind === undefined ? changed : {
-                  ...changed,
-                  parts: clearUnfitParts(changed.parts, changed.kind, references.categoryKind),
-                },
-              )
-            }}
-            errors={errors}
-            accounts={lists.accounts}
-            categories={lists.categories}
-            saving={saving}
-            dirty
-            accountAmountRequired
-            onSave={() => saveEntry(lists)}
-            backHref={`/transactions?group=${connection!.groupId}`}
-            navigate={(href) => openTab(`${connection!.server}${href}`)}
-            notice={
-              <div data-e2e="clipper-notice">
-                <Notice live>{messageText(t, phase.notice)}</Notice>
-              </div>
-            }
+  const screen = (): JSX.Element => {
+    switch (phase.at) {
+      case `loading`:
+        return (
+          <>
+            <h1 class="sr-only">{`${PRODUCT_NAME} Clipper`}</h1>
+            <LoadingSpinner class="mx-auto my-16" />
+          </>
+        )
+      case `connect`:
+        return (
+          <ClipperConnectScreen
+            value={form}
+            onChange={(next) => setForm({ ...form, ...next })}
+            errors={formErrors}
+            pending={pending}
+            onConnect={connect}
           />
-          {footer}
-        </>
-      )
+        )
+      case `problem`:
+        return (
+          <ClipperProblemScreen
+            message={phase.message}
+            onRetry={phase.retry && connection
+              ? () => {
+                send(queue!)
+                void open(connection)
+              }
+              : undefined}
+            footer={footer}
+          />
+        )
+      case `saved`:
+        return savedScreen()
+      case `kept`:
+        // Gone from the queue: it was sent.
+        return keptDraft ? <ClipperKeptScreen footer={footer} /> : savedScreen()
+      case `entry`: {
+        const { lists } = phase
+        const references = entryReferences(lists)
+        return (
+          <>
+            <TransactionEditorScreen
+              key={draftId}
+              focusField={focusField}
+              group={{
+                id: connection!.groupId,
+                name: new URL(connection!.server).host,
+                canWrite: true,
+              }}
+              loading={false}
+              notFound={false}
+              transaction={null}
+              value={value!}
+              onChange={(next) => {
+                const changed = entryChange(value!, next, references)
+                setValue(
+                  next.kind === undefined ? changed : {
+                    ...changed,
+                    parts: clearUnfitParts(changed.parts, changed.kind, references.categoryKind),
+                  },
+                )
+              }}
+              errors={errors}
+              accounts={lists.accounts}
+              categories={lists.categories}
+              saving={saving}
+              dirty
+              accountAmountRequired
+              onSave={() => saveEntry(lists)}
+              backHref={`/transactions?group=${connection!.groupId}`}
+              navigate={(href) => openTab(`${connection!.server}${href}`)}
+              notice={phase.notice === null ? undefined : (
+                <div data-e2e="clipper-notice">
+                  <Notice live>{messageText(t, phase.notice)}</Notice>
+                </div>
+              )}
+            />
+            {footer}
+          </>
+        )
+      }
     }
   }
+  // Outside the switch, so its live region stays mounted through every phase.
+  return (
+    <>
+      <ClipperSummary
+        pending={drafts.filter((draft) => draft.status === `pending`).length}
+        refused={refused.length}
+        onSeeWhy={phase.at === `loading` ? undefined : () => {
+          const heading = document.getElementById(`clipper-refused`)!
+          heading.focus()
+          heading.scrollIntoView({ block: `start` })
+        }}
+      />
+      {screen()}
+    </>
+  )
 }

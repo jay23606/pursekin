@@ -3822,4 +3822,38 @@ export default {
   "Clipper.open": "Open in Pursekin",
   "Clipper.connectedTo": "Connected to {host}",
   "Clipper.disconnect": "Disconnect",
+  "Clipper.offline":
+    "No connection, so the form starts blank. What you save is kept on this device and sent later.",
+  "Clipper.keptTitle": "Kept on this device",
+  "Clipper.kept": "It will be sent the next time you open the Clipper with a connection.",
+  "Clipper.notSaved": "This entry couldn't be saved on this device. Try again.",
+  "Clipper.waiting": {
+    "one": "{count} entry waiting to be sent",
+    "other": "{count} entries waiting to be sent",
+  },
+  "Clipper.refusedTitle": "Not added",
+  "Clipper.noMemo": "Entry without a note",
+  "Clipper.edit": "Edit",
+  "Clipper.delete": "Delete",
+  "Clipper.leaveTitle": "Entries are still on this device",
+  "Clipper.leaveBody":
+    "They aren't in your household yet. If you keep them, connect to the same household again to send them.",
+  "Clipper.leaveClose": "Stay connected",
+  "Clipper.keepDrafts": "Keep them",
+  "Clipper.deleteDrafts": "Delete them",
+  "Clipper.deleteFailed": "Couldn't delete them. Try again.",
+  "Clipper.deleteTitle": "Delete this entry?",
+  "Clipper.deleteBody":
+    "{memo}, {amount}. This deletes it from this device. It was never added to your household.",
+  "Clipper.deleteEntry": "Delete entry",
+  "Clipper.deleteCancel": "Cancel",
+  "Clipper.deleteEntryFailed": "Couldn't delete it. Try again.",
+  "Clipper.notAdded": {
+    "one": "{count} entry wasn't added",
+    "other": "{count} entries weren't added",
+  },
+  "Clipper.seeWhy": "See why",
+  "Clipper.unreadTitle": "Entries may still be on this device",
+  "Clipper.unreadBody":
+    "They couldn't be read. Keep them to leave them on this device, or delete them.",
 } satisfies Catalog
