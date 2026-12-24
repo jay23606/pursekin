@@ -178,11 +178,11 @@ describe(`entry queue of repeating entries`, () => {
     expect(refusalOf(refused)).toBe(`Clipper.repeatPlanLimit`)
   })
 
-  it(`keeps the original reason for a single plan limit or a repeating non-plan refusal`, async () => {
+  it(`uses Clipper.planLimit for a single plan limit and keeps the original reason for a repeating non-plan refusal`, async () => {
     const single = device([402, `PLAN_LIMIT_REACHED`])
-    expect(await single.open().save(uuidV7(), draft())).toMatchObject({
+    expect(await single.open().save(uuidV7(), draft())).toEqual({
       kind: `refused`,
-      message: { error: { reason: `PLAN_LIMIT_REACHED` } },
+      message: `Clipper.planLimit`,
     })
 
     const other = device([404, `ACCOUNT_NOT_FOUND`])
@@ -281,7 +281,10 @@ describe(`entry queue`, () => {
 
       const outcome = await open().save(uuidV7(), draft())
 
-      expect(outcome).toMatchObject({ kind: `blocked`, message: { error: { reason } } })
+      expect(outcome).toMatchObject({
+        kind: `blocked`,
+        message: reason === `GROUP_NOT_FOUND` ? `Clipper.groupNotFound` : { error: { reason } },
+      })
       expect((await store.readOutbox()).map((entry) => entry.status)).toEqual([`pending`])
     })
   }
@@ -300,7 +303,7 @@ describe(`entry queue`, () => {
 
     expect(outcome).toMatchObject({
       kind: `refused`,
-      message: { error: { reason: `PLAN_LIMIT_REACHED` } },
+      message: `Clipper.planLimit`,
     })
     expect(await store.readOutbox()).toEqual([])
   })
@@ -540,9 +543,7 @@ describe(`entry queue`, () => {
     const malformed = await later(refuse(secret, { memo: { code: secret, values: null } }))
     const unknown = await later(refuse(secret))
 
-    expect(refusalOf(named)).toEqual({
-      error: { message: ``, reason: `PLAN_LIMIT_REACHED`, status: 402 },
-    })
+    expect(refusalOf(named)).toBe(`Clipper.planLimit`)
     expect(refusalOf(field)).toEqual({ key: `Field.maxLength`, values: { rule: 500, count: 500 } })
     expect(refusalOf(hostile)).toEqual({ key: `Field.invalid` })
     expect(refusalOf(extra)).toEqual({ key: `Field.minExclusive`, values: { rule: 0, count: 0 } })
