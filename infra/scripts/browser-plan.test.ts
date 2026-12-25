@@ -11,9 +11,13 @@ const ALL = { lighthouse: true, pages: true, smoke: true, integration: true, run
 
 /**
  * A workflow whose steps have `path` as the path condition of a pull request, `lighthouse`
- * having `website` instead, in JSON.
+ * having `website` and `runtimes` having `programs` instead, in JSON.
  */
-const workflowWith = (path: unknown, website: unknown = [`apps/mpa/**`]) => {
+const workflowWith = (
+  path: unknown,
+  website: unknown = [`apps/mpa/**`],
+  programs: unknown = { include: [`apps/**`], exclude: [`**`] },
+) => {
   const stepWith = (path: unknown) => ({ when: [{ event: `pull_request`, path }] })
   const step = stepWith(path)
   return JSON.stringify({
@@ -22,7 +26,7 @@ const workflowWith = (path: unknown, website: unknown = [`apps/mpa/**`]) => {
       browser: step,
       "e2e-smoke": step,
       integration: step,
-      runtimes: step,
+      runtimes: stepWith(programs),
     },
   })
 }
@@ -30,7 +34,8 @@ const workflowWith = (path: unknown, website: unknown = [`apps/mpa/**`]) => {
 Deno.test(`the plan skips a job only when its Woodpecker step's path condition does not hold`, () => {
   const cases: [string[], boolean, boolean, boolean, boolean, boolean][] = [
     [[`libs/ui/a.tsx`], true, true, true, true, true],
-    [[`tests/x.test.ts`], false, true, true, true, true],
+    [[`tests/x.test.ts`], false, true, true, true, false],
+    [[`tests/runtimes/smoke.sh`], false, true, true, true, true],
     [[`docs/capacity.md`], true, true, false, false, false],
     [[`docs/decisions/a.md`], false, false, false, false, false],
     [[`README.md`], false, false, false, false, false],
@@ -89,6 +94,26 @@ Deno.test(`a path condition of any shape but an exclude list fails the plan`, ()
         `only a path with an exclude list is supported`,
       )
     }
+  }
+})
+
+Deno.test(`a runtimes path condition of any shape but an include and an exclude list fails the plan`, () => {
+  const exclude = { exclude: [`*.md`] }
+  const both = { include: [`apps/**`], ...exclude }
+  const shapes = [
+    null,
+    [`apps/**`],
+    { include: [`apps/**`] },
+    exclude,
+    { ...both, include: `apps/**` },
+    { ...both, exclude: `*.md` },
+    { ...both, on_empty: false },
+  ]
+  for (const programs of shapes) {
+    const workflow = workflowWith(exclude, undefined, programs)
+    expect(() => plan(WORKFLOWS[0], workflow, [`apps/a.ts`]), JSON.stringify(programs)).toThrow(
+      `step runtimes: only a path with an include and an exclude list is supported`,
+    )
   }
 })
 

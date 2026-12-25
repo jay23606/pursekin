@@ -87,8 +87,7 @@ const JOBS: Mirror[] = [
     // tests of the capture runner (infra/scripts/test-capture.test.ts).
     options: `--init`,
     env: PULL_REQUEST,
-    // The step's first command installs git, which the checkout needs for a repository.
-    first: [wip.steps.check.commands![0], SAFE_DIRECTORY, ...ci.steps.install.commands!],
+    first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
   {
     job: `lighthouse`,
@@ -106,7 +105,7 @@ const JOBS: Mirror[] = [
     step: `browser`,
     valkey: `valkey`,
     output: `pages`,
-    env: {},
+    env: { CI_PIPELINE_EVENT: `pull_request` },
     first: [],
   },
   {
@@ -125,8 +124,7 @@ const JOBS: Mirror[] = [
     valkey: `valkey`,
     output: `integration`,
     env: PULL_REQUEST,
-    // The step's first command installs git, which the checkout needs for the history.
-    first: [ci.steps.integration.commands![0], SAFE_DIRECTORY, ...ci.steps.install.commands!],
+    first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
   {
     job: `runtimes`,
@@ -140,10 +138,6 @@ const JOBS: Mirror[] = [
 ]
 
 const PLANNED = JOBS.flatMap(({ job, output }) => output ? [{ job, output }] : [])
-
-/** `image` followed by a digest. */
-const pinned = (image: string) =>
-  new RegExp(`^${image.replaceAll(`.`, `\\.`)}@sha256:[0-9a-f]{64}$`)
 
 Deno.test(`only a push to a pull request starts the workflow, which can only read and holds no secret`, () => {
   // No `types`: an `edited` run would replace the finished one in the merge tools.
@@ -207,10 +201,7 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
     const theirs = workflow.steps[step]
     expect(ours[`runs-on`]).toBe(`ubuntu-latest`)
     expect(ours[`timeout-minutes`]).toBe(30)
-    // Woodpecker may name the tag alone; GitHub pins the same tag by digest.
-    const image = theirs.image!.includes(`@`)
-      ? theirs.image
-      : expect.stringMatching(pinned(theirs.image!))
+    const { image } = theirs
     expect({ job, container: ours.container })
       .toEqual({ job, container: options ? { image, options } : { image } })
     expect({ job, env: ours.env }).toEqual({ job, env: { ...theirs.environment, ...env } })
@@ -228,26 +219,26 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
       continue
     }
     expect(Object.keys(ours.services!)).toEqual([`postgres`, valkey])
-    // Woodpecker names the tag alone; GitHub pins the same tag by digest.
-    expect(ours.services!.postgres.image).toMatch(pinned(workflow.services.postgres.image))
+    // Both files pin the same digest.
+    expect(ours.services!.postgres.image).toBe(workflow.services.postgres.image)
     expect(ours.services!.postgres.env).toEqual(workflow.services.postgres.environment)
     // Without a health check the commands start before the service is ready.
     expect(ours.services!.postgres.options).toContain(`--health-cmd "pg_isready -h 127.0.0.1 `)
     expect(ours.services![valkey].options).toContain(`--health-cmd "valkey-cli `)
-    expect(ours.services![valkey].image).toMatch(pinned(workflow.services[valkey].image))
+    expect(ours.services![valkey].image).toBe(workflow.services[valkey].image)
     expect(ours.services![valkey].env).toEqual({
       VALKEY_EXTRA_FLAGS: `--requirepass ${theirs.environment!.KV_PASSWORD}`,
     })
   }
 })
 
-Deno.test(`check and integration install git before the checkout, so their test selection has a repository`, () => {
+Deno.test(`check and integration check out the whole history in the image that holds git, so their test selection finds the merge base`, () => {
   for (const job of [`check`, `integration`]) {
-    const { steps } = github.jobs[job]
-    const checkout = steps.findIndex(({ uses }) => uses?.startsWith(`actions/checkout@`))
-    const install = steps.findIndex(({ run }) => / install .* git /.test(run ?? ``))
-    // Without git already installed, checkout downloads the files and leaves no repository.
-    expect({ job, install: install > -1 && install < checkout }).toEqual({ job, install: true })
+    const { container, steps } = github.jobs[job]
+    const checkout = steps.find(({ uses }) => uses?.startsWith(`actions/checkout@`))
+    // Without git in the image, checkout downloads the files and leaves no repository.
+    expect({ job, image: container?.image, depth: checkout?.with?.[`fetch-depth`] })
+      .toEqual({ job, image: browser.steps.browser.image, depth: 0 })
   }
 })
 

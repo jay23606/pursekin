@@ -19,8 +19,8 @@ const OWN_FILES = [
 type Steps = Record<string, { when: { event: string; path?: PathCondition }[] }>
 
 /**
- * Throws unless `path` is `{ exclude: [...] }`, the one shape those steps use: another shape
- * must be read as Woodpecker reads it before it may skip a job.
+ * Throws unless `path` is `{ exclude: [...] }`, the shape `browser`, `e2e-smoke` and `integration`
+ * use: another shape must be read as Woodpecker reads it before it may skip a job.
  */
 function assertExcludeList(name: string, path: PathCondition | undefined): void {
   const form = typeof path === `object` && !Array.isArray(path) ? path : undefined
@@ -35,6 +35,19 @@ function assertExcludeList(name: string, path: PathCondition | undefined): void 
 function assertIncludeList(name: string, path: PathCondition | undefined): void {
   if (Array.isArray(path) && path.length > 0) return
   throw new Error(`step ${name}: only a list of patterns is supported`)
+}
+
+/**
+ * `runtimes` names the files its three programs read, without the Markdown among them, so its
+ * `path` is `{ include: [...], exclude: [...] }`. Throws for any other shape.
+ */
+function assertIncludeAndExclude(name: string, path: PathCondition | undefined): void {
+  const form = typeof path === `object` && !Array.isArray(path) ? path : undefined
+  if (
+    form && Object.keys(form).sort().join() === `exclude,include` &&
+    Array.isArray(form.include) && form.include.length > 0 && Array.isArray(form.exclude)
+  ) return
+  throw new Error(`step ${name}: only a path with an include and an exclude list is supported`)
 }
 
 /** Which jobs must run when the `changed` files changed, given `ci-browser.yml` and `ci.yml`. */
@@ -54,7 +67,7 @@ export function plan(browserWorkflow: string, ciWorkflow: string, changed: strin
     pages: needed(browser, `browser`),
     smoke: needed(browser, `e2e-smoke`),
     integration: needed(ci, `integration`),
-    runtimes: needed(ci, `runtimes`),
+    runtimes: needed(ci, `runtimes`, assertIncludeAndExclude),
   }
 }
 

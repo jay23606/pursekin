@@ -49,8 +49,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The CI image, which holds Deno and git.
     container:
-      image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
       # A job container's first process reaps nothing, so a process the capture runner killed would
       # stay visible and fail its tests (infra/scripts/test-capture.test.ts).
       options: --init
@@ -60,11 +61,10 @@ jobs:
       CI_PIPELINE_EVENT: pull_request
       CI_COMMIT_TARGET_BRANCH: main
     steps:
-      # The image has no git. Without it checkout leaves no repository, and the test selection, which
-      # fetches `main` and compares with it, fails.
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+      # The whole history: the test selection compares with the commit the branch left `main` at.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
@@ -109,6 +109,7 @@ jobs:
       KV_HOSTNAME: valkey
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
+      CI_PIPELINE_EVENT: pull_request
     services:
       postgres:
         image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
@@ -123,7 +124,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U tester -d template_test"
           --health-interval 2s --health-retries 30
       valkey:
-        image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+        image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         env:
           VALKEY_EXTRA_FLAGS: --requirepass ci-throwaway
         options: >-
@@ -134,7 +135,11 @@ jobs:
           persist-credentials: false
       - run: deno --version
       - run: deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
-      - run: e2e/mpa/run.sh
+      - run: |
+          case "${CI_PIPELINE_EVENT}" in
+            pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
+            *) e2e/mpa/run.sh ;;
+          esac
       - run: SPA_SERVER=nginx e2e/spa/run.sh
 
   e2e-smoke:
@@ -166,7 +171,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U tester -d template_test"
           --health-interval 2s --health-retries 30
       valkey-smoke:
-        image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+        image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         env:
           VALKEY_EXTRA_FLAGS: --requirepass ci-throwaway
         options: >-
@@ -186,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -212,17 +217,16 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U tester -d template_test"
           --health-interval 2s --health-retries 30
       valkey:
-        image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+        image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         env:
           VALKEY_EXTRA_FLAGS: --requirepass ci-throwaway
         options: >-
           --health-cmd "valkey-cli -a ci-throwaway ping" --health-interval 2s --health-retries 30
     steps:
-      # The image has no git. Without it checkout leaves no repository, and the test selection, which
-      # fetches `main` and compares with it, fails.
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+      # The whole history: the test selection compares with the commit the branch left `main` at.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
@@ -257,7 +261,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U tester -d template_test"
           --health-interval 2s --health-retries 30
       valkey:
-        image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+        image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         env:
           VALKEY_EXTRA_FLAGS: --requirepass ci-throwaway
         options: >-
