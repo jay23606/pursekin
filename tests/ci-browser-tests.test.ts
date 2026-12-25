@@ -42,7 +42,15 @@ import {
   type TaskDefinition,
   tasksRunningDenoInstall,
 } from "./ci-stage-install.ts"
-import { blockingSteps, list, runs, runsFor, stages, type Step } from "./woodpecker-when.ts"
+import {
+  blockingSteps,
+  GITHUB_BROWSER_REPO,
+  list,
+  runs,
+  runsFor,
+  stages,
+  type Step,
+} from "./woodpecker-when.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -429,6 +437,18 @@ Deno.test("integration runs in the same stage as check, not after it, on every e
   expect(compared).toBe(5)
 })
 
+Deno.test("android runs alone in the last stage, on a pull request of the repository whose check runs on GitHub too", async () => {
+  // Its build writes into the shared checkout, so no step may read it at the same time. Without
+  // `check` there, only `android`'s own dependencies keep it after the second stage's steps.
+  const ci = await workflow()
+  for (const repo of [GITHUB_BROWSER_REPO, undefined]) {
+    for (const event of [`pull_request`, `pull_request_metadata`]) {
+      const order = stages(ci, event, `main`, [`deno.jsonc`], repo)
+      expect({ repo, event, last: order.at(-1) }).toEqual({ repo, event, last: [`android`] })
+    }
+  }
+})
+
 Deno.test("no two steps of one stage install packages into the shared checkout, and none installs beside check", async () => {
   // Steps of one stage run at once in one checkout: two installs write the same files, and
   // `check`'s walkers fail on a file that appears mid-read. Before `install` has populated
@@ -625,9 +645,12 @@ Deno.test("only a metadata edit can reuse check, and WIP always checks and scans
   const ci = (await workflow()).steps ?? {}
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
   expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
-  for (const name of [`install`, `secrets`]) {
-    expect({ name, step: wip[name] }).toEqual({ name, step: ci[name] })
-  }
+  expect({ step: wip.secrets }).toEqual({ step: ci.secrets })
+  // `install` skips Pursekin's repository with `check`, its one reader here.
+  expect(wip.install).toEqual({
+    ...ci.install,
+    when: [{ evaluate: `CI_REPO != "${GITHUB_BROWSER_REPO}"` }],
+  })
   const commands = ci.check.commands!
   expect(commands.at(-1)?.trim()).toBe([
     'if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||',
